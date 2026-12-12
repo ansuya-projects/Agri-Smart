@@ -14,11 +14,20 @@ import {
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useApp } from '../context/AppContext';
 import { UI_TEXT } from '../data/translations';
-import { auth } from '../lib/firebase';
+import { auth, getFirebaseDiagnostics } from '../lib/firebase';
 import { fetchUserProfile, saveUserProfile } from '../lib/userStore';
 
-function formatAuthError(err) {
-  const code = err?.code || '';
+function logAndFormatAuthError(action, err) {
+  const code = err?.code || 'unknown';
+  const diag = getFirebaseDiagnostics();
+  console.error(`[AgriSmart Auth] ${action} failed`, {
+    code,
+    message: err?.message,
+    origin: typeof window !== 'undefined' ? window.location.origin : 'unknown',
+    online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    ...diag,
+  });
+
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
@@ -38,6 +47,10 @@ function formatAuthError(err) {
       return 'Too many attempts. Please wait a moment and try again.';
     case 'auth/operation-not-allowed':
       return 'This sign-in provider is not enabled yet in Firebase Console Authentication settings.';
+    case 'auth/unauthorized-domain':
+      return `Current domain (${typeof window !== 'undefined' ? window.location.hostname : 'host'}) is not authorized in Firebase Authentication Settings. Open http://localhost:5175 or add this domain in Firebase Console.`;
+    case 'auth/network-request-failed':
+      return 'Could not reach Firebase Authentication (network-request-failed). Check your Wi-Fi/internet connection, disable VPN or strict tracking blockers for googleapis.com, or retry on http://localhost:5175.';
     default:
       return err?.message || 'Authentication failed. Please try again.';
   }
@@ -106,21 +119,25 @@ export function SignInPage() {
     try {
       await setPersistence(auth, keepSignedIn ? browserLocalPersistence : browserSessionPersistence);
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const existing = await fetchUserProfile(cred.user.uid).catch(() => null);
-      if (!existing) {
-        await saveUserProfile(
-          cred.user.uid,
-          {
-            ...settings,
-            name: cred.user.displayName || settings.name,
-            language,
-          },
-          'email'
-        );
+      try {
+        const existing = await fetchUserProfile(cred.user.uid);
+        if (!existing) {
+          await saveUserProfile(
+            cred.user.uid,
+            {
+              ...settings,
+              name: cred.user.displayName || settings.name,
+              language,
+            },
+            'email'
+          );
+        }
+      } catch (profileErr) {
+        console.warn('[AgriSmart Auth] Signed in, but Firestore profile sync deferred:', profileErr);
       }
       navigate('/dashboard');
     } catch (err) {
-      setErrorMsg(formatAuthError(err));
+      setErrorMsg(logAndFormatAuthError('signInWithEmailAndPassword', err));
     } finally {
       setIsSubmitting(false);
     }
@@ -143,21 +160,26 @@ export function SignInPage() {
     }
     setIsSubmitting(true);
     try {
+      await setPersistence(auth, keepSignedIn ? browserLocalPersistence : browserSessionPersistence);
       const cred = await createUserWithEmailAndPassword(auth, signUpEmail.trim(), newPassword);
       await updateProfile(cred.user, { displayName: fullName.trim() });
-      await saveUserProfile(
-        cred.user.uid,
-        {
-          ...settings,
-          name: fullName.trim(),
-          role,
-          language,
-        },
-        'signup'
-      );
+      try {
+        await saveUserProfile(
+          cred.user.uid,
+          {
+            ...settings,
+            name: fullName.trim(),
+            role,
+            language,
+          },
+          'signup'
+        );
+      } catch (profileErr) {
+        console.warn('[AgriSmart Auth] Account created, but Firestore profile sync deferred:', profileErr);
+      }
       navigate('/dashboard');
     } catch (err) {
-      setErrorMsg(formatAuthError(err));
+      setErrorMsg(logAndFormatAuthError('createUserWithEmailAndPassword', err));
     } finally {
       setIsSubmitting(false);
     }
@@ -178,7 +200,7 @@ export function SignInPage() {
       await sendPasswordResetEmail(auth, email.trim());
       setResetSent(true);
     } catch (err) {
-      setErrorMsg(formatAuthError(err));
+      setErrorMsg(logAndFormatAuthError('sendPasswordResetEmail', err));
     }
   };
 
@@ -202,7 +224,7 @@ export function SignInPage() {
       const result = await signInWithPhoneNumber(auth, formatted, recaptchaRef.current);
       setConfirmationResult(result);
     } catch (err) {
-      setErrorMsg(formatAuthError(err));
+      setErrorMsg(logAndFormatAuthError('signInWithPhoneNumber', err));
       if (recaptchaRef.current) {
         try {
           recaptchaRef.current.clear();
@@ -229,22 +251,27 @@ export function SignInPage() {
     }
     setIsSubmitting(true);
     try {
+      await setPersistence(auth, keepSignedIn ? browserLocalPersistence : browserSessionPersistence);
       const cred = await confirmationResult.confirm(otpCode.trim());
-      const existing = await fetchUserProfile(cred.user.uid).catch(() => null);
-      if (!existing) {
-        await saveUserProfile(
-          cred.user.uid,
-          {
-            ...settings,
-            name: cred.user.displayName || settings.name,
-            language,
-          },
-          'phone'
-        );
+      try {
+        const existing = await fetchUserProfile(cred.user.uid);
+        if (!existing) {
+          await saveUserProfile(
+            cred.user.uid,
+            {
+              ...settings,
+              name: cred.user.displayName || settings.name,
+              language,
+            },
+            'phone'
+          );
+        }
+      } catch (profileErr) {
+        console.warn('[AgriSmart Auth] Phone OTP verified, but Firestore profile sync deferred:', profileErr);
       }
       navigate('/dashboard');
     } catch (err) {
-      setErrorMsg(formatAuthError(err));
+      setErrorMsg(logAndFormatAuthError('confirmPhoneOtp', err));
     } finally {
       setIsSubmitting(false);
     }
