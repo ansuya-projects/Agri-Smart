@@ -1,89 +1,252 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  RecaptchaVerifier,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signInWithPhoneNumber,
+  updateProfile,
+} from 'firebase/auth';
+import { OfflineBanner } from '../components/OfflineBanner';
 import { useApp } from '../context/AppContext';
 import { UI_TEXT } from '../data/translations';
+import { auth } from '../lib/firebase';
+import { fetchUserProfile, saveUserProfile } from '../lib/userStore';
+
+function formatAuthError(err) {
+  const code = err?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Invalid email or password. Please check your credentials or create an account.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Please sign in instead.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/weak-password':
+      return 'Password should be at least 6 characters.';
+    case 'auth/invalid-phone-number':
+      return 'Enter a valid phone number in international format (e.g. +919845012345).';
+    case 'auth/invalid-verification-code':
+      return 'Invalid OTP code. Please check the SMS code and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a moment and try again.';
+    case 'auth/operation-not-allowed':
+      return 'This sign-in provider is not enabled yet in Firebase Console Authentication settings.';
+    default:
+      return err?.message || 'Authentication failed. Please try again.';
+  }
+}
 
 export function SignInPage() {
-  const { language, toggleLanguage, signIn } = useApp();
+  const { language, toggleLanguage, settings, isOnline } = useApp();
   const t = UI_TEXT[language];
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
-  const [quickMethod, setQuickMethod] = useState(null); // null | 'otp' | 'fpo'
+  const [quickMethod, setQuickMethod] = useState(null); // null | 'otp'
 
-  // Sign In state
-  const [identifier, setIdentifier] = useState('ramesh.gowda@agrismart.in');
-  const [password, setPassword] = useState('AgriSmart2026');
+  // Email Sign In state
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showSignInPw, setShowSignInPw] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [resetSent, setResetSent] = useState(false);
 
-  // Quick method state
-  const [otpPhone, setOtpPhone] = useState('+91 98450 12345');
-  const [otpCode, setOtpCode] = useState('482910');
-  const [fpoId, setFpoId] = useState('FPO-KA-HBL-2048');
+  // Phone OTP state
+  const [otpPhone, setOtpPhone] = useState('+91 ');
+  const [otpCode, setOtpCode] = useState('');
+  const [confirmationResult, setConfirmationResult] = useState(null);
+  const recaptchaRef = useRef(null);
 
   // Create Account state
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState('Farmer / Grower');
-  const [contact, setContact] = useState('');
+  const [role, setRole] = useState('Farmer');
+  const [signUpEmail, setSignUpEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showSignUpPw, setShowSignUpPw] = useState(false);
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSignInSubmit = (e) => {
+  useEffect(() => {
+    return () => {
+      if (recaptchaRef.current) {
+        try {
+          recaptchaRef.current.clear();
+        } catch {
+          // ignore cleanup error
+        }
+        recaptchaRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleSignInSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!identifier.trim()) {
-      setErrorMsg('Please enter your registered email or mobile number.');
+    if (!isOnline) {
+      setErrorMsg('You are offline. Reconnect to the internet to sign in.');
+      return;
+    }
+    if (!email.trim()) {
+      setErrorMsg('Please enter your registered email address.');
       return;
     }
     if (password.length < 6) {
       setErrorMsg('Password must be at least 6 characters.');
       return;
     }
-    signIn({ identifier: identifier.trim(), method: 'password' });
-    navigate('/dashboard');
+    setIsSubmitting(true);
+    try {
+      await setPersistence(auth, keepSignedIn ? browserLocalPersistence : browserSessionPersistence);
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const existing = await fetchUserProfile(cred.user.uid).catch(() => null);
+      if (!existing) {
+        await saveUserProfile(
+          cred.user.uid,
+          {
+            ...settings,
+            name: cred.user.displayName || settings.name,
+            language,
+          },
+          'email'
+        );
+      }
+      navigate('/dashboard');
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSignUpSubmit = (e) => {
+  const handleSignUpSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!fullName.trim() || !contact.trim()) {
-      setErrorMsg('Please fill in your full name and mobile number or email.');
+    if (!isOnline) {
+      setErrorMsg('You are offline. Reconnect to the internet to create an account.');
+      return;
+    }
+    if (!fullName.trim() || !signUpEmail.trim()) {
+      setErrorMsg('Please fill in your full name and email address.');
       return;
     }
     if (newPassword.length < 8) {
       setErrorMsg('Please create a password with at least 8 characters.');
       return;
     }
-    signIn({
-      identifier: contact.trim(),
-      name: fullName.trim(),
-      role: role === 'Farmer / Grower' ? 'Farmer' : role,
-      method: 'signup',
-    });
-    navigate('/dashboard');
+    setIsSubmitting(true);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, signUpEmail.trim(), newPassword);
+      await updateProfile(cred.user, { displayName: fullName.trim() });
+      await saveUserProfile(
+        cred.user.uid,
+        {
+          ...settings,
+          name: fullName.trim(),
+          role,
+          language,
+        },
+        'signup'
+      );
+      navigate('/dashboard');
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleQuickAuth = (e) => {
+  const handleForgotPassword = async () => {
+    setErrorMsg('');
+    setResetSent(false);
+    if (!isOnline) {
+      setErrorMsg('You are offline. Reconnect to send a password reset email.');
+      return;
+    }
+    if (!email.trim()) {
+      setErrorMsg('Enter your email address above first to receive a password reset link.');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setResetSent(true);
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+    }
+  };
+
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (quickMethod === 'otp') {
-      if (!otpPhone.trim() || otpCode.trim().length < 4) {
-        setErrorMsg('Enter your mobile number and 6-digit OTP.');
-        return;
+    if (!isOnline) {
+      setErrorMsg('You are offline. Reconnect to request an SMS OTP.');
+      return;
+    }
+    const formatted = otpPhone.replace(/\s+/g, '');
+    if (!formatted.startsWith('+') || formatted.length < 10) {
+      setErrorMsg('Enter phone number with country code (e.g. +919845012345).');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      if (!recaptchaRef.current) {
+        recaptchaRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
       }
-      signIn({ identifier: otpPhone.trim(), method: 'otp' });
-      navigate('/dashboard');
-    } else if (quickMethod === 'fpo') {
-      if (!fpoId.trim()) {
-        setErrorMsg('Enter a valid FPO Member ID.');
-        return;
+      const result = await signInWithPhoneNumber(auth, formatted, recaptchaRef.current);
+      setConfirmationResult(result);
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+      if (recaptchaRef.current) {
+        try {
+          recaptchaRef.current.clear();
+        } catch {
+          // ignore
+        }
+        recaptchaRef.current = null;
       }
-      signIn({ identifier: fpoId.trim(), role: 'FPO Coordinator', method: 'fpo' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!isOnline) {
+      setErrorMsg('You are offline. Reconnect to verify SMS OTP.');
+      return;
+    }
+    if (!confirmationResult || otpCode.trim().length < 6) {
+      setErrorMsg('Please enter the 6-digit SMS OTP code.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const cred = await confirmationResult.confirm(otpCode.trim());
+      const existing = await fetchUserProfile(cred.user.uid).catch(() => null);
+      if (!existing) {
+        await saveUserProfile(
+          cred.user.uid,
+          {
+            ...settings,
+            name: cred.user.displayName || settings.name,
+            language,
+          },
+          'phone'
+        );
+      }
       navigate('/dashboard');
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -91,32 +254,35 @@ export function SignInPage() {
     <div className="min-h-screen flex flex-col bg-background text-on-background">
       {/* Minimal Top Utility Header */}
       <header className="h-16 bg-surface border-b border-outline-variant sticky top-0 z-20">
-        <div className="max-w-[1280px] mx-auto h-full px-4 lg:px-8 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <span className="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">eco</span>
-            </span>
-            <div className="flex flex-col">
-              <span className="font-headline text-title-md text-on-surface leading-none">AgriSmart</span>
-              <span className="font-label text-label-sm text-on-surface-variant">{t.brandSub}</span>
+        <div className="max-w-[1280px] mx-auto h-full px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+            <img
+              src="/images/agrismart-logo.jpg"
+              alt="AgriSmart logo"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded object-cover border border-outline-variant bg-surface shrink-0"
+            />
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-title-md text-on-surface leading-none truncate">AgriSmart</span>
+              <span className="hidden xs:inline font-label text-label-sm text-on-surface-variant truncate">{t.brandSub}</span>
             </div>
           </Link>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={toggleLanguage}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-outline-variant hover:bg-surface-container-low text-on-surface transition-colors duration-state-change"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[40px] rounded-full bg-surface border border-outline-variant hover:bg-surface-container-low text-on-surface transition-colors duration-state-change"
             >
               <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">translate</span>
-              <span className="font-label text-label-md">{t.langToggle}</span>
+              <span className="font-label text-label-sm sm:text-label-md">{t.langToggle}</span>
             </button>
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg transition-colors duration-state-change"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[40px] rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-md sm:text-label-lg transition-colors duration-state-change"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
-              <span>Back to Home</span>
+              <span className="hidden sm:inline">Back to Home</span>
+              <span className="sm:hidden">Home</span>
             </Link>
           </div>
         </div>
@@ -146,7 +312,7 @@ export function SignInPage() {
                 {t.landing.heroTitle}
               </h1>
               <p className="font-body text-body-md text-primary-container text-pretty">
-                Sign in to access live regional market prices, 7-day AI crop forecasts, and net-revenue routing after transport costs.
+                Sign in with Firebase Authentication to access live regional market prices, saved predictions, and personal activity history.
               </p>
             </div>
 
@@ -167,7 +333,10 @@ export function SignInPage() {
           </section>
 
           {/* Right Auth Form Panel */}
-          <section aria-label="Account Authentication" className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center gap-6">
+          <section aria-label="Account Authentication" className="lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-center gap-5 sm:gap-6">
+            <div id="recaptcha-container" />
+            {!isOnline && <OfflineBanner context="auth" />}
+
             {/* Mode Switcher Tabs */}
             <div role="tablist" aria-label="Authentication Mode" className="grid grid-cols-2 gap-2 p-1 rounded-md bg-surface-container-low border border-outline-variant">
               <button
@@ -218,20 +387,20 @@ export function SignInPage() {
                 <div className="flex flex-col gap-1">
                   <h2 className="font-headline text-headline-md text-on-surface">Welcome back to AgriSmart</h2>
                   <p className="font-body text-body-md text-on-surface-variant">
-                    Enter your registered mobile number or email to open your dashboard.
+                    Enter your registered email and password, or sign in with your phone number.
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-4">
                   <label className="flex flex-col gap-1.5">
-                    <span className="font-label text-label-md text-on-surface">Email or Mobile Number</span>
+                    <span className="font-label text-label-md text-on-surface">Email Address</span>
                     <div className="relative flex items-center">
                       <span className="material-symbols-outlined text-outline text-[18px] absolute left-3 pointer-events-none" aria-hidden="true">person</span>
                       <input
-                        type="text"
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="e.g. +91 98450 11234 or email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="e.g. ramesh@example.com"
                         required
                         className="w-full pl-9 pr-3 py-2.5 rounded border border-outline-variant bg-background text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary"
                       />
@@ -276,7 +445,7 @@ export function SignInPage() {
                   </label>
                   <button
                     type="button"
-                    onClick={() => setResetSent(true)}
+                    onClick={handleForgotPassword}
                     className="font-label text-label-md text-primary hover:underline"
                   >
                     Forgot password?
@@ -286,15 +455,16 @@ export function SignInPage() {
                 {resetSent && (
                   <div role="status" className="p-3 rounded-md bg-accent-container text-on-accent-container flex items-center gap-2">
                     <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">info</span>
-                    <span className="font-body text-body-sm">Password reset OTP is sent to your registered mobile number.</span>
+                    <span className="font-body text-body-sm">Password reset link sent to {email}.</span>
                   </div>
                 )}
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change"
+                  disabled={isSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded bg-primary text-on-primary hover:bg-secondary disabled:opacity-60 font-label text-label-lg transition-colors duration-state-change"
                 >
-                  <span>Sign In to Dashboard</span>
+                  <span>{isSubmitting ? 'Signing In...' : 'Sign In to Dashboard'}</span>
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                 </button>
 
@@ -304,96 +474,81 @@ export function SignInPage() {
                   <span className="h-px flex-1 bg-outline-variant" />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickMethod('otp');
-                      setErrorMsg('');
-                    }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg transition-colors duration-state-change"
-                  >
-                    <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">sms</span>
-                    <span>Mobile OTP</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickMethod('fpo');
-                      setErrorMsg('');
-                    }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg transition-colors duration-state-change"
-                  >
-                    <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">badge</span>
-                    <span>FPO Member ID</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickMethod('otp');
+                    setConfirmationResult(null);
+                    setErrorMsg('');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg transition-colors duration-state-change"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">sms</span>
+                  <span>Sign In with Phone OTP</span>
+                </button>
               </form>
             )}
 
-            {mode === 'signin' && quickMethod && (
-              <form onSubmit={handleQuickAuth} className="flex flex-col gap-5">
+            {mode === 'signin' && quickMethod === 'otp' && (
+              <form onSubmit={confirmationResult ? handleVerifyOtp : handleSendOtp} className="flex flex-col gap-5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-headline text-headline-md text-on-surface">
-                      {quickMethod === 'otp' ? 'Sign In with Mobile OTP' : 'Sign In with FPO Member ID'}
-                    </h2>
+                    <h2 className="font-headline text-headline-md text-on-surface">Sign In with Phone Number</h2>
                     <p className="font-body text-body-sm text-on-surface-variant">
-                      {quickMethod === 'otp'
-                        ? 'Verify your registered Karnataka grower mobile number.'
-                        : 'Enter your Navodaya / APMC FPO member credential.'}
+                      Verify your mobile number via Firebase SMS OTP.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
                       setQuickMethod(null);
+                      setConfirmationResult(null);
                       setErrorMsg('');
                     }}
                     className="font-label text-label-md text-primary hover:underline shrink-0"
                   >
-                    Back to password
+                    Back to email
                   </button>
                 </div>
 
-                {quickMethod === 'otp' ? (
-                  <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-4">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="font-label text-label-md text-on-surface">Mobile Number (with country code)</span>
+                    <input
+                      type="tel"
+                      value={otpPhone}
+                      onChange={(e) => setOtpPhone(e.target.value)}
+                      placeholder="+91 98450 12345"
+                      disabled={Boolean(confirmationResult)}
+                      className="w-full px-3 py-2.5 rounded border border-outline-variant bg-background font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </label>
+                  {confirmationResult && (
                     <label className="flex flex-col gap-1.5">
-                      <span className="font-label text-label-md text-on-surface">Mobile Number</span>
-                      <input
-                        type="tel"
-                        value={otpPhone}
-                        onChange={(e) => setOtpPhone(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded border border-outline-variant bg-background font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1.5">
-                      <span className="font-label text-label-md text-on-surface">6-Digit OTP (Demo prefilled)</span>
+                      <span className="font-label text-label-md text-on-surface">6-Digit SMS OTP</span>
                       <input
                         type="text"
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value)}
+                        placeholder="Enter 6-digit code"
                         className="w-full px-3 py-2.5 rounded border border-outline-variant bg-background font-mono text-mono-md text-on-surface tracking-widest focus:border-primary focus:ring-1 focus:ring-primary"
                       />
                     </label>
-                  </div>
-                ) : (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="font-label text-label-md text-on-surface">FPO Member ID</span>
-                    <input
-                      type="text"
-                      value={fpoId}
-                      onChange={(e) => setFpoId(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded border border-outline-variant bg-background font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
-                    />
-                  </label>
-                )}
+                  )}
+                </div>
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change"
+                  disabled={isSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded bg-primary text-on-primary hover:bg-secondary disabled:opacity-60 font-label text-label-lg transition-colors duration-state-change"
                 >
-                  <span>Verify &amp; Open Dashboard</span>
+                  <span>
+                    {isSubmitting
+                      ? 'Verifying...'
+                      : confirmationResult
+                      ? 'Verify OTP & Open Dashboard'
+                      : 'Send SMS OTP'}
+                  </span>
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                 </button>
               </form>
@@ -404,7 +559,7 @@ export function SignInPage() {
                 <div className="flex flex-col gap-1">
                   <h2 className="font-headline text-headline-md text-on-surface">Create your AgriSmart account</h2>
                   <p className="font-body text-body-md text-on-surface-variant">
-                    Set up your profile to track mandi arrivals and receive price alerts.
+                    Set up your profile to save predictions, market comparisons, and price alerts.
                   </p>
                 </div>
 
@@ -428,7 +583,7 @@ export function SignInPage() {
                       onChange={(e) => setRole(e.target.value)}
                       className="w-full px-3 py-2.5 rounded border border-outline-variant bg-background text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
                     >
-                      <option>Farmer / Grower</option>
+                      <option>Farmer</option>
                       <option>FPO Coordinator</option>
                       <option>Trader / Wholesaler</option>
                       <option>Food Processor</option>
@@ -436,12 +591,12 @@ export function SignInPage() {
                   </label>
 
                   <label className="flex flex-col gap-1.5 sm:col-span-2">
-                    <span className="font-label text-label-md text-on-surface">Mobile Number or Email</span>
+                    <span className="font-label text-label-md text-on-surface">Email Address</span>
                     <input
-                      type="text"
-                      value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      placeholder="e.g. +91 98450 11234"
+                      type="email"
+                      value={signUpEmail}
+                      onChange={(e) => setSignUpEmail(e.target.value)}
+                      placeholder="e.g. ramesh@example.com"
                       required
                       className="w-full px-3 py-2.5 rounded border border-outline-variant bg-background text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary"
                     />
@@ -474,9 +629,10 @@ export function SignInPage() {
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change"
+                  disabled={isSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded bg-primary text-on-primary hover:bg-secondary disabled:opacity-60 font-label text-label-lg transition-colors duration-state-change"
                 >
-                  <span>Create Account &amp; Enter Dashboard</span>
+                  <span>{isSubmitting ? 'Creating Account...' : 'Create Account & Enter Dashboard'}</span>
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                 </button>
               </form>

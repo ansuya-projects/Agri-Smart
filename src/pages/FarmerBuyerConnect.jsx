@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { AppShell } from '../components/AppShell';
 import { StatusPill } from '../components/StatusPill';
@@ -45,7 +45,8 @@ function validateContactForm({ fullName, email, phone, selectedListing, buyerNam
 }
 
 export function FarmerBuyerConnect() {
-  const { listings, addListing, inquiries, addInquiry } = useApp();
+  const { listings, addListing, inquiries, addInquiry, isOnline } = useApp();
+  const contactFormRef = useRef(null);
 
   const [selectedListing, setSelectedListing] = useState('Tomato (Hybrid Grade-A) — Hubballi Rural');
   const [fullName, setFullName] = useState('');
@@ -80,6 +81,14 @@ export function FarmerBuyerConnect() {
       setSubmitStatus({
         type: 'error',
         text: 'Please correct the highlighted fields before submitting.',
+      });
+      return;
+    }
+
+    if (!isOnline) {
+      setSubmitStatus({
+        type: 'error',
+        text: 'You are offline. Reconnect to the internet to submit your contact request to Cloud Firestore.',
       });
       return;
     }
@@ -255,8 +264,9 @@ export function FarmerBuyerConnect() {
               onClick={() => {
                 setSelectedListing(`${lot.crop} — ${lot.location.split('•')[0].trim()}`);
                 setSubmitStatus(null);
+                contactFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-md transition-colors duration-state-change"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-md transition-colors duration-state-change"
             >
               <span>Send Contact Request</span>
             </button>
@@ -281,7 +291,10 @@ export function FarmerBuyerConnect() {
           </div>
         </article>
 
-        <article className="xl:col-span-5 bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <article
+          ref={contactFormRef}
+          className="xl:col-span-5 bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4 scroll-mt-20"
+        >
           <h2 className="font-headline text-title-lg text-on-surface">Contact Request</h2>
           <form className="flex flex-col gap-3.5" noValidate onSubmit={handleInquirySubmit}>
             <label className="flex flex-col gap-1">

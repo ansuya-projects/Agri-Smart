@@ -1,13 +1,72 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { SaveStatusBanner } from '../components/SaveStatusBanner';
+import { UserAvatar } from '../components/UserAvatar';
 import { useApp } from '../context/AppContext';
 
 const CROP_OPTIONS = ['Tomato', 'Onion', 'Maize', 'Byadgi Chilli'];
 
+function resizeImageToDataUrl(file, maxSize = 256) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function SettingsPage() {
-  const { settings, setSettings, language, setLanguage } = useApp();
+  const { settings, setSettings, language, setLanguage, saveProfileToFirestore } = useApp();
   const [form, setForm] = useState(settings);
-  const [savedBanner, setSavedBanner] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null);
+  const [avatarError, setAvatarError] = useState('');
+
+  useEffect(() => {
+    setForm(settings);
+  }, [settings]);
+
+  const handleAvatarSelect = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAvatarError('');
+    if (!file.type.startsWith('image/')) {
+      setAvatarError('Please choose a valid image file (JPG, PNG, or WebP).');
+      return;
+    }
+    try {
+      const dataUrl = await resizeImageToDataUrl(file);
+      const next = { ...form, avatarUrl: dataUrl };
+      setForm(next);
+      setSettings((prev) => ({ ...prev, avatarUrl: dataUrl }));
+      setSaveStatus({ type: 'success', text: 'Profile photo updated.' });
+    } catch (err) {
+      setAvatarError(err?.message || 'Could not load the selected image.');
+    }
+  };
+
+  const handleAvatarRemove = () => {
+    setAvatarError('');
+    setForm((prev) => ({ ...prev, avatarUrl: '' }));
+    setSettings((prev) => ({ ...prev, avatarUrl: '' }));
+    setSaveStatus({ type: 'success', text: 'Profile photo removed.' });
+  };
 
   const toggleCrop = (cropName) => {
     setForm((prev) => {
@@ -19,12 +78,31 @@ export function SettingsPage() {
           : [...prev.preferredCrops, cropName],
       };
     });
-    setSavedBanner(false);
+    setSaveStatus(null);
   };
 
-  const handleSave = () => {
-    setSettings(form);
-    setSavedBanner(true);
+  const handleSave = async () => {
+    if (!form.name.trim()) {
+      setSaveStatus({ type: 'error', text: 'Full Name cannot be empty.' });
+      return;
+    }
+    setSaving(true);
+    setSaveStatus(null);
+    try {
+      const cleaned = { ...form, name: form.name.trim() };
+      const res = await saveProfileToFirestore(cleaned, language);
+      if (res.ok) {
+        setSaveStatus({ type: 'success', text: 'Profile and notification preferences saved to Cloud Firestore.' });
+      } else if (res.reason === 'offline') {
+        setSaveStatus({ type: 'auth', text: 'Saved locally. Connect to the internet to sync preferences to Cloud Firestore.' });
+      } else {
+        setSaveStatus({ type: 'auth', text: 'Saved locally. Sign in with your email or phone number to sync to Cloud Firestore.' });
+      }
+    } catch (err) {
+      setSaveStatus({ type: 'error', text: err?.message || 'Failed to save profile to Cloud Firestore.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -40,32 +118,44 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={handleSave}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change shrink-0"
+          disabled={saving}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded bg-primary text-on-primary hover:bg-secondary disabled:opacity-60 font-label text-label-lg transition-colors duration-state-change shrink-0"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
-          <span>Save Preferences</span>
+          <span>{saving ? 'Saving...' : 'Save Preferences'}</span>
         </button>
       </section>
 
-      {savedBanner && (
-        <div className="p-4 rounded-md bg-success-container text-on-success-container flex items-center gap-3" role="status">
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
-          <span className="font-body text-body-md">Profile and notification preferences updated.</span>
-        </div>
-      )}
+      <SaveStatusBanner status={saveStatus} />
 
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Profile & Role */}
         <article className="xl:col-span-6 bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-5">
-          <div className="flex items-center gap-4 pb-4 border-b border-outline-variant">
-            <img
-              src="/images/avatar_profile.jpg"
-              alt={form.name}
-              className="w-16 h-16 rounded-full object-cover border border-outline-variant"
-            />
-            <div>
-              <h2 className="font-headline text-title-lg text-on-surface">{form.name}</h2>
-              <p className="font-body text-body-sm text-on-surface-variant">{form.org}</p>
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline-variant">
+            <div className="flex items-center gap-4">
+              <UserAvatar src={form.avatarUrl} name={form.name} size="lg" />
+              <div>
+                <h2 className="font-headline text-title-lg text-on-surface">{form.name}</h2>
+                <p className="font-body text-body-sm text-on-surface-variant">{form.org}</p>
+                {avatarError && <p className="font-body text-body-sm text-error mt-1">{avatarError}</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface hover:bg-surface-container-low text-on-surface font-label text-label-md cursor-pointer transition-colors duration-state-change">
+                <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">photo_camera</span>
+                <span>{form.avatarUrl ? 'Change Photo' : 'Choose Photo'}</span>
+                <input type="file" accept="image/*" onChange={handleAvatarSelect} className="hidden" />
+              </label>
+              {form.avatarUrl && (
+                <button
+                  type="button"
+                  onClick={handleAvatarRemove}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-outline-variant bg-surface hover:bg-error-container hover:text-on-error-container text-on-surface-variant font-label text-label-md transition-colors duration-state-change"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
+                  <span>Remove</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -76,7 +166,7 @@ export function SettingsPage() {
                 value={form.role}
                 onChange={(e) => {
                   setForm({ ...form, role: e.target.value });
-                  setSavedBanner(false);
+                  setSaveStatus(null);
                 }}
                 className="rounded border border-outline-variant bg-background px-3 py-2 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
               >
@@ -94,7 +184,7 @@ export function SettingsPage() {
                   value={form.name}
                   onChange={(e) => {
                     setForm({ ...form, name: e.target.value });
-                    setSavedBanner(false);
+                    setSaveStatus(null);
                   }}
                   className="rounded border border-outline-variant bg-background px-3 py-2 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
                 />
@@ -107,7 +197,7 @@ export function SettingsPage() {
                   value={form.phone}
                   onChange={(e) => {
                     setForm({ ...form, phone: e.target.value });
-                    setSavedBanner(false);
+                    setSaveStatus(null);
                   }}
                   className="rounded border border-outline-variant bg-background px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
                 />
@@ -120,7 +210,7 @@ export function SettingsPage() {
                 value={form.region}
                 onChange={(e) => {
                   setForm({ ...form, region: e.target.value });
-                  setSavedBanner(false);
+                  setSaveStatus(null);
                 }}
                 className="rounded border border-outline-variant bg-background px-3 py-2 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
               >
@@ -165,7 +255,7 @@ export function SettingsPage() {
               value={language}
               onChange={(e) => {
                 setLanguage(e.target.value);
-                setSavedBanner(false);
+                setSaveStatus(null);
               }}
               className="rounded border border-outline-variant bg-background px-3 py-2 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
             >
@@ -184,7 +274,7 @@ export function SettingsPage() {
                 checked={form.notifyPriceAlerts}
                 onChange={(e) => {
                   setForm({ ...form, notifyPriceAlerts: e.target.checked });
-                  setSavedBanner(false);
+                  setSaveStatus(null);
                 }}
                 className="rounded border-outline-variant text-primary focus:ring-primary"
               />
@@ -197,7 +287,7 @@ export function SettingsPage() {
                 checked={form.notifyCrashRisk}
                 onChange={(e) => {
                   setForm({ ...form, notifyCrashRisk: e.target.checked });
-                  setSavedBanner(false);
+                  setSaveStatus(null);
                 }}
                 className="rounded border-outline-variant text-primary focus:ring-primary"
               />
@@ -210,7 +300,7 @@ export function SettingsPage() {
                 checked={form.notifyBuyerInquiry}
                 onChange={(e) => {
                   setForm({ ...form, notifyBuyerInquiry: e.target.checked });
-                  setSavedBanner(false);
+                  setSaveStatus(null);
                 }}
                 className="rounded border-outline-variant text-primary focus:ring-primary"
               />

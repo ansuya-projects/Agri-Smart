@@ -1,8 +1,43 @@
+export const CROP_CATEGORIES = [
+  'Vegetables',
+  'Grains & Millets',
+  'Pulses',
+  'Oilseeds & Spices',
+  'Cash Crops & Fruits',
+];
+
 export const CROPS = [
-  { id: 'tomato', name: 'Tomato (Hybrid)', shortName: 'Tomato', knName: 'ಟೊಮೇಟೊ (ಹೈಬ್ರಿಡ್)', unit: 'qtl' },
-  { id: 'onion', name: 'Onion (Red)', shortName: 'Onion', knName: 'ಈರುಳ್ಳಿ (ಕೆಂಪು)', unit: 'qtl' },
-  { id: 'maize', name: 'Maize (Yellow)', shortName: 'Maize', knName: 'ಮೆಕ್ಕೆಜೋಳ (ಹಳದಿ)', unit: 'qtl' },
-  { id: 'chilli', name: 'Chilli (Byadgi)', shortName: 'Chilli', knName: 'ಬ್ಯಾಡಗಿ ಮೆಣಸಿನಕಾಯಿ', unit: 'qtl' },
+  // Vegetables
+  { id: 'tomato', name: 'Tomato (Hybrid)', shortName: 'Tomato', knName: 'ಟೊಮೇಟೊ (ಹೈಬ್ರಿಡ್)', category: 'Vegetables', unit: 'qtl' },
+  { id: 'tomato_nati', name: 'Tomato (Nati / Local)', shortName: 'Tomato Nati', knName: 'ನಾಟಿ ಟೊಮೇಟೊ', category: 'Vegetables', unit: 'qtl' },
+  { id: 'onion', name: 'Onion (Red)', shortName: 'Onion', knName: 'ಈರುಳ್ಳಿ (ಕೆಂಪು)', category: 'Vegetables', unit: 'qtl' },
+  { id: 'onion_rose', name: 'Onion (Bangalore Rose)', shortName: 'Rose Onion', knName: 'ಬೆಂಗಳೂರು ರೋಸ್ ಈರುಳ್ಳಿ', category: 'Vegetables', unit: 'qtl' },
+  { id: 'potato', name: 'Potato (Jyoti / Hassan)', shortName: 'Potato', knName: 'ಆಲೂಗಡ್ಡೆ (ಜ್ಯೋತಿ)', category: 'Vegetables', unit: 'qtl' },
+  { id: 'brinjal', name: 'Brinjal (Green / Udupi)', shortName: 'Brinjal', knName: 'ಬದನೆಕಾಯಿ', category: 'Vegetables', unit: 'qtl' },
+
+  // Grains & Millets
+  { id: 'maize', name: 'Maize (Yellow)', shortName: 'Maize', knName: 'ಮೆಕ್ಕೆಜೋಳ (ಹಳದಿ)', category: 'Grains & Millets', unit: 'qtl' },
+  { id: 'paddy_sona', name: 'Paddy (Sona Masoori)', shortName: 'Sona Masoori', knName: 'ಸೋನಾ ಮಸೂರಿ ಭತ್ತ', category: 'Grains & Millets', unit: 'qtl' },
+  { id: 'jowar', name: 'Jowar (Maldandi)', shortName: 'Jowar', knName: 'ಜೋಳ (ಮಾಲ್ದಂಡಿ)', category: 'Grains & Millets', unit: 'qtl' },
+  { id: 'ragi', name: 'Ragi (Finger Millet)', shortName: 'Ragi', knName: 'ರಾಗಿ', category: 'Grains & Millets', unit: 'qtl' },
+  { id: 'wheat', name: 'Wheat (DWR / Khapli)', shortName: 'Wheat', knName: 'ಗೋಧಿ (ಖಪ್ಲಿ)', category: 'Grains & Millets', unit: 'qtl' },
+
+  // Pulses
+  { id: 'tur_dal', name: 'Tur / Red Gram (Pigeon Pea)', shortName: 'Tur Dal', knName: 'ತೊಗರಿ ಬೇಳೆ', category: 'Pulses', unit: 'qtl' },
+  { id: 'chana', name: 'Bengal Gram (Chana)', shortName: 'Chana', knName: 'ಕಡಲೆ ಕಾಳು', category: 'Pulses', unit: 'qtl' },
+  { id: 'moong', name: 'Green Gram (Moong)', shortName: 'Moong', knName: 'ಹೆಸರು ಕಾಳು', category: 'Pulses', unit: 'qtl' },
+
+  // Oilseeds & Spices
+  { id: 'chilli', name: 'Chilli (Byadgi)', shortName: 'Chilli', knName: 'ಬ್ಯಾಡಗಿ ಮೆಣಸಿನಕಾಯಿ', category: 'Oilseeds & Spices', unit: 'qtl' },
+  { id: 'chilli_guntur', name: 'Chilli (Guntur / Teja)', shortName: 'Guntur Chilli', knName: 'ಗುಂಟೂರು ಮೆಣಸಿನಕಾಯಿ', category: 'Oilseeds & Spices', unit: 'qtl' },
+  { id: 'groundnut', name: 'Groundnut (TMV-2)', shortName: 'Groundnut', knName: 'ಶೇಂಗಾ (ನೆಲಗಡಲೆ)', category: 'Oilseeds & Spices', unit: 'qtl' },
+  { id: 'soybean', name: 'Soybean (JS-335)', shortName: 'Soybean', knName: 'ಸೋಯಾಬೀನ್', category: 'Oilseeds & Spices', unit: 'qtl' },
+  { id: 'turmeric', name: 'Turmeric (Salem / Finger)', shortName: 'Turmeric', knName: 'ಅರಿಶಿನ', category: 'Oilseeds & Spices', unit: 'qtl' },
+
+  // Cash Crops & Fruits
+  { id: 'cotton', name: 'Cotton (Bt Long Staple)', shortName: 'Cotton', knName: 'ಹತ್ತಿ', category: 'Cash Crops & Fruits', unit: 'qtl' },
+  { id: 'jaggery', name: 'Jaggery / Cane (Mandya)', shortName: 'Jaggery', knName: 'ಬೆಲ್ಲ (ಮಂಡ್ಯ)', category: 'Cash Crops & Fruits', unit: 'qtl' },
+  { id: 'banana', name: 'Banana (Yelakki / Nanjangud)', shortName: 'Banana', knName: 'ಏಲಕ್ಕಿ ಬಾಳೆಹಣ್ಣು', category: 'Cash Crops & Fruits', unit: 'qtl' },
 ];
 
 export const ORIGINS = [
@@ -552,6 +587,124 @@ export const CROP_SUMMARY = {
     ],
   },
 };
+
+const EXTRA_CROP_PROFILES = {
+  tomato_nati: { base: 2480, spread: 210, arrivals: 1680, pct7d: 5.2, driver: 'Local household & hotel demand across Bengaluru and Mysuru.' },
+  onion_rose: { base: 3420, spread: 260, arrivals: 980, pct7d: 6.1, driver: 'Export packing orders from Chikkaballapur & Bengaluru hubs.' },
+  potato: { base: 2340, spread: 140, arrivals: 2420, pct7d: 2.9, driver: 'Hassan & Belagavi cold-storage releases meeting urban demand.' },
+  brinjal: { base: 2760, spread: 190, arrivals: 890, pct7d: 4.4, driver: 'Lower morning arrivals keeping regional prices firm.' },
+  paddy_sona: { base: 2890, spread: 110, arrivals: 3650, pct7d: 2.1, driver: 'Steady rice-miller off-take in Koppal, Hubballi, and Dharwad.' },
+  jowar: { base: 3480, spread: 160, arrivals: 1540, pct7d: 3.4, driver: 'Strong Maldandi premium in North Karnataka APMC yards.' },
+  ragi: { base: 3620, spread: 150, arrivals: 1320, pct7d: 3.8, driver: 'MSP procurement & millet processor demand supporting prices.' },
+  wheat: { base: 3180, spread: 130, arrivals: 1790, pct7d: 1.9, driver: 'Khapli / Durum demand from Dharwad & Belagavi flour mills.' },
+  tur_dal: { base: 8950, spread: 290, arrivals: 1140, pct7d: 4.6, driver: 'Tighter Kalaburagi arrivals lifting dal-mill bids.' },
+  chana: { base: 6180, spread: 180, arrivals: 1620, pct7d: 2.7, driver: 'Dharwad & Hubballi Annigeri gram arrivals remain balanced.' },
+  moong: { base: 7840, spread: 240, arrivals: 860, pct7d: 3.9, driver: 'High-grade FAQ moong fetching strong Bengaluru wholesale rates.' },
+  chilli_guntur: { base: 15400, spread: 420, arrivals: 690, pct7d: 4.9, driver: 'Interstate spice trader procurement pushing Teja grades higher.' },
+  groundnut: { base: 6420, spread: 210, arrivals: 1890, pct7d: 3.2, driver: 'Oil-expeller crushing margins supporting kernel prices.' },
+  soybean: { base: 4680, spread: 145, arrivals: 2380, pct7d: 2.4, driver: 'Solvent extraction plants in Belagavi & Hubballi actively bidding.' },
+  turmeric: { base: 13250, spread: 380, arrivals: 610, pct7d: 5.5, driver: 'Low moisture finger turmeric seeing strong export demand.' },
+  cotton: { base: 7340, spread: 195, arrivals: 2150, pct7d: 2.8, driver: 'Ginning mills across Hubballi–Haveri maintaining steady off-take.' },
+  jaggery: { base: 4120, spread: 175, arrivals: 1480, pct7d: 3.1, driver: 'Festival & beverage processor procurement lifting bucket jaggery.' },
+  banana: { base: 3280, spread: 230, arrivals: 1290, pct7d: 5.8, driver: 'Yelakki premium in Bengaluru retail yards outpacing local supply.' },
+};
+
+const MARKET_TEMPLATES = [
+  { id: 'bengaluru', name: 'Bengaluru (Yeshwanthpur)', shortName: 'Bengaluru', yard: 'Yeshwanthpur Market', region: 'central', priceMult: 1.07, arrMult: 0.72, demMult: 1.12, storagePct: 38, storageCap: 5800, tr: { hubballi: 175, dharwad: 185, belagavi: 205 }, dist: { hubballi: 410, dharwad: 430, belagavi: 502 }, load: 30, cess: 22 },
+  { id: 'dharwad', name: 'Dharwad APMC', shortName: 'Dharwad', yard: 'Dharwad Market Yard', region: 'north', priceMult: 1.0, arrMult: 1.0, demMult: 0.99, storagePct: 56, storageCap: 3200, tr: { hubballi: 42, dharwad: 20, belagavi: 72 }, dist: { hubballi: 22, dharwad: 8, belagavi: 78 }, load: 24, cess: 18 },
+  { id: 'hubballi', name: 'Hubballi (Amargol)', shortName: 'Hubballi', yard: 'Amargol Market Yard', region: 'north', priceMult: 0.96, arrMult: 1.24, demMult: 0.98, storagePct: 72, storageCap: 4100, tr: { hubballi: 20, dharwad: 42, belagavi: 90 }, dist: { hubballi: 9, dharwad: 22, belagavi: 96 }, load: 22, cess: 18 },
+  { id: 'belagavi', name: 'Belagavi APMC', shortName: 'Belagavi', yard: 'Belagavi Main Market', region: 'north', priceMult: 0.92, arrMult: 1.35, demMult: 0.95, storagePct: 84, storageCap: 3600, tr: { hubballi: 90, dharwad: 72, belagavi: 20 }, dist: { hubballi: 96, dharwad: 78, belagavi: 10 }, load: 24, cess: 18 },
+];
+
+for (const [cropId, prof] of Object.entries(EXTRA_CROP_PROFILES)) {
+  MARKETS[cropId] = MARKET_TEMPLATES.map((tpl, idx) => {
+    const arrivals = Math.round(prof.arrivals * tpl.arrMult);
+    const demand = Math.round(prof.arrivals * tpl.demMult);
+    const sdRatio = Number((arrivals / Math.max(1, demand)).toFixed(2));
+    const status =
+      sdRatio <= 0.72 ? 'Critical Shortage' : sdRatio < 0.9 ? 'High Demand' : sdRatio <= 1.1 ? 'Balanced' : sdRatio <= 1.3 ? 'Surplus Warning' : 'Critical Surplus';
+    const statusTone =
+      sdRatio <= 0.72 || sdRatio > 1.3 ? 'error' : sdRatio < 0.9 || sdRatio > 1.1 ? 'warning' : 'success';
+    const modalPrice = Math.round((prof.base * tpl.priceMult) / 10) * 10;
+    const scaleCess = prof.base > 6000 ? 2 : 1;
+    return {
+      id: tpl.id,
+      name: tpl.name,
+      shortName: tpl.shortName,
+      yard: tpl.yard,
+      region: tpl.region,
+      modalPrice,
+      change24h: Number(((1.1 - idx * 0.7) * (prof.pct7d / 3)).toFixed(1)),
+      arrivals,
+      demand,
+      storagePct: tpl.storagePct,
+      storageCap: tpl.storageCap,
+      wastageRisk: sdRatio > 1.2 ? Math.round((arrivals - demand) * 0.3) : 0,
+      sdRatio,
+      status,
+      statusTone,
+      transportByOrigin: tpl.tr,
+      distanceByOrigin: tpl.dist,
+      loadingPerQtl: tpl.load,
+      cessPerQtl: tpl.cess * scaleCess,
+    };
+  });
+
+  const topP = MARKETS[cropId][0].modalPrice;
+  const f7 = Math.round((topP * (1 + prof.pct7d / 100)) / 10) * 10;
+  const f14 = Math.round((topP * (1 + (prof.pct7d * 1.45) / 100)) / 10) * 10;
+  const f30 = Math.round((topP * (1 + (prof.pct7d * 1.15) / 100)) / 10) * 10;
+  const band = Math.round(topP * 0.045);
+
+  CROP_SUMMARY[cropId] = {
+    avgPrice: prof.base,
+    avgChange7d: `+${(prof.pct7d * 0.65).toFixed(1)}% 7d`,
+    surplusYards: 6,
+    shortageYards: 5,
+    predictedChange7d: `+${prof.pct7d.toFixed(1)}%`,
+    revenueOpportunity: `+${formatINR(prof.spread * 50)}`,
+    opportunityNote: 'per 50 qtl load',
+    observedSeries: [
+      { label: '02 Dec', price: Math.round(topP * 0.91) },
+      { label: '04 Dec', price: Math.round(topP * 0.93) },
+      { label: '06 Dec', price: Math.round(topP * 0.95) },
+      { label: '08 Dec', price: Math.round(topP * 0.97) },
+      { label: '10 Dec', price: Math.round(topP * 0.99) },
+      { label: 'Today', price: topP },
+    ],
+    forecastSeries: {
+      7: [
+        { label: '14 Dec', price: Math.round((topP + f7) / 2), low: topP - Math.round(band * 0.4), high: f7 + Math.round(band * 0.5) },
+        { label: '16 Dec', price: Math.round(topP + (f7 - topP) * 0.72), low: topP - Math.round(band * 0.3), high: f7 + Math.round(band * 0.7) },
+        { label: '18 Dec', price: Math.round(topP + (f7 - topP) * 0.88), low: topP - Math.round(band * 0.2), high: f7 + Math.round(band * 0.85) },
+        { label: '19 Dec', price: f7, low: f7 - band, high: f7 + band },
+      ],
+      14: [
+        { label: '15 Dec', price: Math.round((topP + f7) / 2), low: topP - Math.round(band * 0.4), high: f7 + Math.round(band * 0.5) },
+        { label: '19 Dec', price: f7, low: f7 - band, high: f7 + band },
+        { label: '23 Dec', price: Math.round((f7 + f14) / 2), low: f7 - Math.round(band * 0.9), high: f14 + Math.round(band * 1.1) },
+        { label: '26 Dec', price: f14, low: f14 - Math.round(band * 1.2), high: f14 + Math.round(band * 1.3) },
+      ],
+      30: [
+        { label: '19 Dec', price: f7, low: f7 - band, high: f7 + band },
+        { label: '26 Dec', price: f14, low: f14 - Math.round(band * 1.2), high: f14 + Math.round(band * 1.3) },
+        { label: '03 Jan', price: Math.round((f14 + f30) / 2), low: f30 - Math.round(band * 1.5), high: f14 + Math.round(band * 1.5) },
+        { label: '11 Jan', price: f30, low: f30 - Math.round(band * 1.6), high: f30 + Math.round(band * 1.7) },
+      ],
+    },
+    monthly2026: [0.84, 0.82, 0.86, 0.9, 0.94, 0.98, 1.03, 1.01, 0.96, 0.95, 0.98, 1.02].map((m) => Math.round(prof.base * m)),
+    seasonal: [
+      { season: 'Kharif Peak (Jul – Sep)', arrivals: `${Math.round(prof.arrivals * 0.85).toLocaleString('en-IN')} qtl/day`, price: `${formatINR(Math.round(prof.base * 1.04))}/qtl` },
+      { season: 'Post-Monsoon (Oct – Dec)', arrivals: `${prof.arrivals.toLocaleString('en-IN')} qtl/day`, price: `${formatINR(prof.base)}/qtl` },
+      { season: 'Rabi / Summer (Jan – Apr)', arrivals: `${Math.round(prof.arrivals * 1.2).toLocaleString('en-IN')} qtl/day`, price: `${formatINR(Math.round(prof.base * 0.86))}/qtl` },
+    ],
+    drivers: [
+      { icon: 'arrow_upward', tone: 'success', title: 'Primary demand signal', body: prof.driver },
+      { icon: 'arrow_upward', tone: 'success', title: 'Inter-mandi price spread', body: `Top yard leads local mandi by ~${formatINR(prof.spread)}/qtl.` },
+      { icon: 'remove', tone: 'warning', title: 'Regional arrival balance', body: 'Monitor Hubballi & Belagavi daily arrivals before dispatch.' },
+    ],
+  };
+}
 
 export const MODEL_ACCURACY = [
   { name: 'XGBoost (Weather + Arrival Features)', mae: '₹94.20', rmse: '₹128.60', diff: '-34.2%', status: 'Best Performing', highlight: true },

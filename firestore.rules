@@ -23,13 +23,47 @@ service cloud.firestore {
     //   - message: string (required, length 0..1000) - Inquiry message body
     //   - createdAt: timestamp (required, must equal request.time) - Server timestamp
     //
+    // Collection: users
+    // Document ID: {userId} (must match authenticated request.auth.uid)
+    // Access Pattern: Private per-user profile. Only the authenticated owner can
+    //                 read, create, or update their own profile. Deletes are denied.
+    // Fields:
+    //   - uid: string (required, immutable, must equal request.auth.uid and userId)
+    //   - displayName: string (required, length 1..120)
+    //   - role: string (required, length 1..60)
+    //   - region: string (required, length 1..120)
+    //   - preferredCrops: list (required, size <= 25)
+    //   - language: string (required, in ['en', 'kn'])
+    //   - notifyPriceAlerts: bool (required)
+    //   - notifyCrashRisk: bool (required)
+    //   - notifyBuyerInquiry: bool (required)
+    //   - authMethod: string (required, in ['email', 'phone', 'password', 'signup'])
+    //   - createdAt: timestamp (required, immutable, must equal request.time on create)
+    //   - updatedAt: timestamp (required, must equal request.time on create and update)
+    //
+    // Subcollection: users/{userId}/activities
+    // Document ID: {activityId}
+    // Access Pattern: Private per-user activity history. Only the authenticated owner
+    //                 (request.auth.uid == userId) can read, create, update, or delete.
+    // Fields:
+    //   - uid: string (required, immutable, must equal request.auth.uid and userId)
+    //   - type: string (required, in ['crop_price_search', 'crop_price_prediction', 'market_comparison', 'saved_report', 'profile_update'])
+    //   - title: string (required, length 1..160)
+    //   - summary: string (required, length 0..500)
+    //   - cropId: string (required, length 0..60)
+    //   - cropName: string (required, length 0..100)
+    //   - marketName: string (required, length 0..120)
+    //   - route: string (required, length 0..80)
+    //   - metrics: map (optional, size <= 12 keys)
+    //   - createdAt: timestamp (required, immutable, must equal request.time on create)
+    //
     // ===============================================================
 
     // ===============================================================
     // Helper Functions
     // ===============================================================
 
-    // Check if the user is authenticated (reserved for future authenticated paths)
+    // Check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -39,13 +73,13 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Verify UID field on create matches authenticated user (when present)
+    // Verify UID field on create matches authenticated user
     function uidUnchanged() {
       return !('uid' in request.resource.data) ||
         request.resource.data.uid == request.auth.uid;
     }
 
-    // Ensure UID field is not modified on update (when present)
+    // Ensure UID field is not modified on update
     function uidNotModified() {
       return !('uid' in request.resource.data) ||
         request.resource.data.uid == resource.data.uid;
@@ -59,6 +93,11 @@ service cloud.firestore {
     // Validate that the incoming document contains only the allowed fields
     function hasOnlyAllowedFields(fields) {
       return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
     // Validate string type and inclusive min/max character length
@@ -96,6 +135,89 @@ service cloud.firestore {
         data.createdAt == request.time;
     }
 
+    function isValidUserProfile(data, userId) {
+      let allowedFields = [
+        'uid',
+        'displayName',
+        'role',
+        'region',
+        'preferredCrops',
+        'language',
+        'notifyPriceAlerts',
+        'notifyCrashRisk',
+        'notifyBuyerInquiry',
+        'authMethod',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(allowedFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        validStringLength(data.displayName, 1, 120) &&
+        validStringLength(data.role, 1, 60) &&
+        validStringLength(data.region, 1, 120) &&
+        data.preferredCrops is list &&
+        data.preferredCrops.size() <= 25 &&
+        data.language is string &&
+        data.language in ['en', 'kn'] &&
+        data.notifyPriceAlerts is bool &&
+        data.notifyCrashRisk is bool &&
+        data.notifyBuyerInquiry is bool &&
+        data.authMethod is string &&
+        data.authMethod in ['email', 'phone', 'password', 'signup'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserActivity(data, userId) {
+      let requiredFields = [
+        'uid',
+        'type',
+        'title',
+        'summary',
+        'cropId',
+        'cropName',
+        'marketName',
+        'route',
+        'createdAt'
+      ];
+      let allowedFields = [
+        'uid',
+        'type',
+        'title',
+        'summary',
+        'cropId',
+        'cropName',
+        'marketName',
+        'route',
+        'metrics',
+        'createdAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.type is string &&
+        data.type in [
+          'crop_price_search',
+          'crop_price_prediction',
+          'market_comparison',
+          'saved_report',
+          'profile_update'
+        ] &&
+        validStringLength(data.title, 1, 160) &&
+        validStringLength(data.summary, 0, 500) &&
+        validStringLength(data.cropId, 0, 60) &&
+        validStringLength(data.cropName, 0, 100) &&
+        validStringLength(data.marketName, 0, 120) &&
+        validStringLength(data.route, 0, 80) &&
+        (!('metrics' in data) || (data.metrics is map && data.metrics.keys().size() <= 12)) &&
+        data.createdAt is timestamp;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -107,6 +229,40 @@ service cloud.firestore {
     match /contactRequests/{requestId} {
       allow create: if isValidContactRequest(request.resource.data);
       allow read, update, delete: if false;
+    }
+
+    // Private per-user profile and activity workspace:
+    // - Only the authenticated owner can read, create, or update their profile.
+    // - Profile deletion is denied.
+    // - Only the authenticated owner can read, create, update, or delete their activities.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserProfile(request.resource.data, userId) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserProfile(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /activities/{activityId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidUserActivity(request.resource.data, userId) &&
+          request.resource.data.createdAt == request.time;
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          isValidUserActivity(request.resource.data, userId) &&
+          areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+          request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
     }
 
     // Default deny for all other collections and subcollections

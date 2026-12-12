@@ -134,7 +134,20 @@ export function PriceAlerts() {
             {alertHistory.map((h) => (
               <div key={h.id} className="py-3.5 flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
-                  <span className={`material-symbols-outlined text-${h.tone} text-[18px] mt-0.5`} aria-hidden="true">{h.icon}</span>
+                  <span
+                    className={`material-symbols-outlined text-[18px] mt-0.5 ${
+                      h.tone === 'error'
+                        ? 'text-error'
+                        : h.tone === 'warning'
+                        ? 'text-warning'
+                        : h.tone === 'accent'
+                        ? 'text-on-accent-container'
+                        : 'text-success'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {h.icon}
+                  </span>
                   <div>
                     <p className="font-label text-label-md text-on-surface">{h.message}</p>
                     <p className="font-body text-body-sm text-on-surface-variant">{h.time}</p>

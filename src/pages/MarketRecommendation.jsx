@@ -1,21 +1,55 @@
 import { useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { DateUnavailableCard } from '../components/DateUnavailableCard';
+import { SaveStatusBanner } from '../components/SaveStatusBanner';
 import { StatusPill } from '../components/StatusPill';
 import { useApp } from '../context/AppContext';
-import { CROPS, ORIGINS, formatINR, rankMarketsForLoad } from '../data/agriData';
+import { CROPS, ORIGINS, formatINR } from '../data/agriData';
+import { rankMarketsListForLoad } from '../lib/dateData';
+import { ACTIVITY_TYPES } from '../lib/userStore';
 
 export function MarketRecommendation() {
-  const { selectedCrop, setSelectedCrop } = useApp();
+  const { selectedCrop, setSelectedCrop, selectedDate, setSelectedDate, dateSnapshot, recordActivity, isOnline } = useApp();
   const [originId, setOriginId] = useState('hubballi');
   const [qty, setQty] = useState(40);
-  const [sellDate, setSellDate] = useState('2026-12-13');
+  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null);
 
   const safeQty = Math.max(1, Number(qty) || 1);
-  const ranked = rankMarketsForLoad(selectedCrop, originId, safeQty);
-  const best = ranked[0];
-  const localOriginMarket = ranked.find((m) => m.id === originId) || ranked[ranked.length - 1];
-  const advantage = best.net - localOriginMarket.net;
+  const cropObj = dateSnapshot.crop;
+  const ranked = dateSnapshot.available ? rankMarketsListForLoad(dateSnapshot.markets, originId, safeQty) : [];
+  const best = ranked[0] || null;
+  const localOriginMarket = ranked.find((m) => m.id === originId) || ranked[ranked.length - 1] || best;
+  const advantage = best && localOriginMarket ? best.net - localOriginMarket.net : 0;
   const originObj = ORIGINS.find((o) => o.id === originId) || ORIGINS[0];
+
+  const handleFindAndSave = async (e) => {
+    e.preventDefault();
+    if (!dateSnapshot.available || !best) {
+      setSaveStatus({ type: 'error', text: `No market data available to rank for ${dateSnapshot.formattedDate}.` });
+      return;
+    }
+    setSaving(true);
+    setSaveStatus(null);
+    const res = await recordActivity({
+      type: ACTIVITY_TYPES.COMPARISON,
+      title: `Best Market: ${best.shortName} (${cropObj.shortName}, ${dateSnapshot.shortDate})`,
+      summary: `${safeQty} qtl from ${originObj.name} on ${dateSnapshot.formattedDate} • Net ${formatINR(best.net)} (${formatINR(Math.max(0, advantage))} above local)`,
+      cropId: cropObj.id,
+      cropName: cropObj.name,
+      marketName: best.name,
+      route: '/recommendation',
+      metrics: { date: selectedDate, qty: safeQty, estNet: best.net, modalPrice: best.modalPrice },
+    });
+    setSaving(false);
+    if (res.ok) {
+      setSaveStatus({ type: 'success', text: `Ranked markets and saved comparison for ${best.name} to Firestore.` });
+    } else if (res.reason === 'auth-required') {
+      setSaveStatus({ type: 'auth', text: 'Markets ranked! Sign in with your email or phone number to save comparisons.' });
+    } else {
+      setSaveStatus({ type: 'error', text: res.message || 'Could not save comparison to Firestore.' });
+    }
+  };
 
   return (
     <AppShell>
@@ -31,7 +65,7 @@ export function MarketRecommendation() {
       <section className="bg-surface border border-outline-variant rounded-md p-6 shadow-sm">
         <form
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end"
-          onSubmit={(e) => e.preventDefault()}
+          onSubmit={handleFindAndSave}
         >
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-md text-on-surface-variant">Crop</span>
@@ -72,26 +106,38 @@ export function MarketRecommendation() {
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-md text-on-surface-variant">Planned Selling Date</span>
+            <span className="font-label text-label-md text-on-surface-variant">Market Date</span>
             <input
               type="date"
-              value={sellDate}
-              onChange={(e) => setSellDate(e.target.value)}
-              className="rounded border border-outline-variant bg-background px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="rounded border border-outline-variant bg-background px-3 py-2 text-body-md font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
             />
           </label>
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change"
+            disabled={saving || !isOnline || !dateSnapshot.available}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded bg-primary text-on-primary hover:bg-secondary disabled:opacity-60 font-label text-label-lg transition-colors duration-state-change"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">calculate</span>
-            <span>Find Best Market</span>
+            <span>{saving ? 'Saving...' : 'Find & Save Best Market'}</span>
           </button>
         </form>
       </section>
 
-      {/* Highlighted Best Market + Transparent Profit Breakdown */}
+      <SaveStatusBanner status={saveStatus} />
+
+      {!dateSnapshot.available || !best ? (
+        <DateUnavailableCard
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          firestoreMatches={dateSnapshot.firestoreMatches}
+          title={`No market rankings available for ${dateSnapshot.formattedDate}`}
+        />
+      ) : (
+        <>
+          {/* Highlighted Best Market + Transparent Profit Breakdown */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         <article className="xl:col-span-7 bg-primary text-on-primary rounded-lg p-6 shadow-sm flex flex-col justify-between gap-5">
           <div className="flex flex-col gap-3">
@@ -131,7 +177,7 @@ export function MarketRecommendation() {
         <article className="xl:col-span-5 bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col justify-between gap-4">
           <header>
             <h2 className="font-headline text-title-lg text-on-surface">Transparent Profit Breakdown ({safeQty} qtl)</h2>
-            <p className="font-body text-body-sm text-on-surface-variant">{best.shortName} vs {localOriginMarket.shortName} ({sellDate})</p>
+            <p className="font-body text-body-sm text-on-surface-variant">{best.shortName} vs {localOriginMarket.shortName} ({dateSnapshot.formattedDate})</p>
           </header>
           <div className="divide-y divide-outline-variant">
             <div className="py-2.5 flex items-center justify-between">
@@ -161,8 +207,8 @@ export function MarketRecommendation() {
       {/* Ranked Markets Table */}
       <section className="flex flex-col gap-3">
         <h2 className="font-headline text-title-lg text-on-surface">All Regional Markets Ranked by Net Revenue</h2>
-        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto shadow-sm">
-          <table className="w-full text-left border-collapse">
+        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto scroll-touch shadow-sm">
+          <table className="w-full min-w-[680px] text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline-variant">
               <tr>
                 <th scope="col" className="px-4 py-3 text-on-surface-variant font-label text-label-md">Rank &amp; Market</th>
@@ -192,6 +238,8 @@ export function MarketRecommendation() {
           </table>
         </div>
       </section>
+        </>
+      )}
     </AppShell>
   );
 }

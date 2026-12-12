@@ -10,6 +10,7 @@ export function DataManagement() {
 
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -116,8 +117,8 @@ export function DataManagement() {
       {/* Data Preview Table */}
       <section className="flex flex-col gap-3">
         <h2 className="font-headline text-title-lg text-on-surface">CSV Data Preview (Standardized Schema)</h2>
-        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto shadow-sm">
-          <table className="w-full text-left border-collapse">
+        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto scroll-touch shadow-sm">
+          <table className="w-full min-w-[600px] text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline-variant">
               <tr>
                 <th scope="col" className="px-4 py-3 text-on-surface-variant font-label text-label-md">Commodity</th>

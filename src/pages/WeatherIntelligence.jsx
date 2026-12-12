@@ -108,8 +108,8 @@ export function WeatherIntelligence() {
             <StatusPill tone="accent">Simulated Outlook</StatusPill>
           </header>
 
-          <div className="w-full overflow-x-auto">
-            <svg viewBox="0 0 640 220" className="w-full h-56 min-w-[440px]" role="img" aria-label="Simulated 7-day rainfall bar chart and temperature line">
+          <div className="w-full">
+            <svg viewBox="0 0 640 220" className="w-full h-auto min-h-[185px] sm:min-h-[224px]" role="img" aria-label="Simulated 7-day rainfall bar chart and temperature line">
               <line x1="50" y1="30" x2="610" y2="30" stroke="#E2E8F0" strokeWidth="1" />
               <line x1="50" y1="80" x2="610" y2="80" stroke="#E2E8F0" strokeWidth="1" />
               <line x1="50" y1="130" x2="610" y2="130" stroke="#E2E8F0" strokeWidth="1" />
@@ -160,8 +160,8 @@ export function WeatherIntelligence() {
       {/* Regional Weather & Volatility Table */}
       <section className="flex flex-col gap-3">
         <h2 className="font-headline text-title-lg text-on-surface">Regional Weather &amp; Supply Impact Summary (Simulated)</h2>
-        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto shadow-sm">
-          <table className="w-full text-left border-collapse">
+        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto scroll-touch shadow-sm">
+          <table className="w-full min-w-[600px] text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline-variant">
               <tr>
                 <th scope="col" className="px-4 py-3 text-on-surface-variant font-label text-label-md">Region</th>

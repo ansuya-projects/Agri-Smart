@@ -3,21 +3,23 @@ import { useApp } from '../context/AppContext';
 import { UI_TEXT } from '../data/translations';
 
 export function LandingPage() {
-  const { language, toggleLanguage } = useApp();
+  const { language, toggleLanguage, canInstall, promptInstall } = useApp();
   const t = UI_TEXT[language];
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-on-background">
+    <div className="min-h-screen flex flex-col bg-background text-on-background overflow-x-clip">
       {/* Public Top Navigation */}
       <header className="h-16 bg-surface border-b border-outline-variant sticky top-0 z-30">
-        <div className="max-w-[1280px] mx-auto h-full px-4 lg:px-8 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <span className="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">eco</span>
-            </span>
-            <div className="flex flex-col">
-              <span className="font-headline text-title-md text-on-surface leading-none">AgriSmart</span>
-              <span className="font-label text-label-sm text-on-surface-variant">{t.brandSub}</span>
+        <div className="max-w-[1280px] mx-auto h-full px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+            <img
+              src="/images/agrismart-logo.jpg"
+              alt="AgriSmart logo"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded object-cover border border-outline-variant bg-surface shrink-0"
+            />
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-title-md text-on-surface leading-none truncate">AgriSmart</span>
+              <span className="hidden xs:inline font-label text-label-sm text-on-surface-variant truncate">{t.brandSub}</span>
             </div>
           </Link>
 
@@ -28,26 +30,27 @@ export function LandingPage() {
             <a href="#technology" className="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change">AI &amp; Tech</a>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={toggleLanguage}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-outline-variant hover:bg-surface-container-low text-on-surface transition-colors duration-state-change"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-full bg-surface border border-outline-variant hover:bg-surface-container-low text-on-surface transition-colors duration-state-change"
             >
               <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">translate</span>
               <span className="font-label text-label-md">{t.langToggle}</span>
             </button>
             <Link
               to="/signin"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg transition-colors duration-state-change"
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 min-h-[40px] rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-md sm:text-label-lg transition-colors duration-state-change"
             >
               <span>Sign In</span>
             </Link>
             <Link
               to="/dashboard"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change"
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 min-h-[40px] rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-md sm:text-label-lg transition-colors duration-state-change"
             >
-              <span>{t.landing.exploreBtn}</span>
+              <span className="sm:hidden">Dashboard</span>
+              <span className="hidden sm:inline">{t.landing.exploreBtn}</span>
             </Link>
           </div>
         </div>
@@ -75,21 +78,31 @@ export function LandingPage() {
               <p className="font-body text-body-lg text-primary-container max-w-2xl text-pretty">
                 {t.landing.heroDesc}
               </p>
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2">
                 <Link
                   to="/dashboard"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded bg-surface text-primary hover:bg-primary-container font-label text-label-lg transition-colors duration-state-change"
+                  className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 min-h-[48px] rounded bg-surface text-primary hover:bg-primary-container font-label text-label-lg transition-colors duration-state-change"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
                   <span>{t.landing.exploreBtn}</span>
                 </Link>
                 <Link
                   to="/recommendation"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded bg-secondary text-on-secondary border border-on-primary/30 hover:bg-primary font-label text-label-lg transition-colors duration-state-change"
+                  className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 min-h-[48px] rounded bg-secondary text-on-secondary border border-on-primary/30 hover:bg-primary font-label text-label-lg transition-colors duration-state-change"
                 >
                   <span>{t.landing.getStartedBtn}</span>
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                 </Link>
+                {canInstall && (
+                  <button
+                    type="button"
+                    onClick={promptInstall}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded bg-on-primary/15 text-on-primary border border-on-primary/40 hover:bg-on-primary/25 font-label text-label-lg transition-colors duration-state-change"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">install_mobile</span>
+                    <span>Install App</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -285,7 +298,7 @@ export function LandingPage() {
               <p className="font-body text-body-lg text-primary-container text-pretty">
                 AgriSmart benchmarks XGBoost, Prophet, ARIMA, and Moving Average baselines across 90-day rolling windows. Every forecast displays 95% prediction intervals and clearly separates observed APMC records from simulated projections.
               </p>
-              <div className="grid grid-cols-3 gap-4 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-2">
                 <div className="p-4 rounded bg-secondary/40 border border-on-primary/20">
                   <p className="font-headline text-title-lg text-on-primary tabular-nums">₹94.20</p>
                   <p className="font-body text-body-sm text-primary-container">XGBoost MAE/qtl</p>
@@ -336,9 +349,11 @@ export function LandingPage() {
         <div className="max-w-[1280px] mx-auto px-4 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2 flex flex-col gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">eco</span>
-              </span>
+              <img
+                src="/images/agrismart-logo.jpg"
+                alt="AgriSmart logo"
+                className="w-8 h-8 rounded object-cover border border-outline-variant bg-surface shrink-0"
+              />
               <span className="font-headline text-title-md text-on-surface">AgriSmart</span>
             </div>
             <p className="font-body text-body-sm text-on-surface-variant max-w-md">

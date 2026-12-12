@@ -1,17 +1,50 @@
 import { useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { DateUnavailableCard } from '../components/DateUnavailableCard';
+import { SaveStatusBanner } from '../components/SaveStatusBanner';
+import { useApp } from '../context/AppContext';
 import { formatINR } from '../data/agriData';
-
-const ROUTES = [
-  { id: 'r1', origin: 'Belagavi APMC', dest: 'Bengaluru (Yeshwanthpur)', surplus: 1020, targetDeficit: 870, qty: 500, freightPerQtl: 210, priceSpread: 710 },
-  { id: 'r2', origin: 'Hubballi (Amargol)', dest: 'Bengaluru (Yeshwanthpur)', surplus: 640, targetDeficit: 370, qty: 340, freightPerQtl: 168, priceSpread: 480 },
-];
+import { ACTIVITY_TYPES } from '../lib/userStore';
 
 export function RedistributionPlanner() {
+  const { selectedDate, setSelectedDate, dateSnapshot, recordActivity, isOnline } = useApp();
   const [freightCap, setFreightCap] = useState(220);
   const [approved, setApproved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null);
 
-  const activeRoutes = ROUTES.filter((r) => r.freightPerQtl <= freightCap).map((r) => {
+  const markets = dateSnapshot.markets;
+  const destMarket = markets.find((m) => m.id === 'bengaluru') || markets[0] || null;
+  const belagaviMarket = markets.find((m) => m.id === 'belagavi') || null;
+  const hubballiMarket = markets.find((m) => m.id === 'hubballi') || null;
+
+  const baseRoutes =
+    dateSnapshot.available && destMarket
+      ? [
+          belagaviMarket && {
+            id: 'r1',
+            origin: belagaviMarket.name,
+            dest: destMarket.name,
+            surplus: Math.max(200, belagaviMarket.arrivals - belagaviMarket.demand),
+            targetDeficit: Math.max(200, destMarket.demand - destMarket.arrivals),
+            qty: 500,
+            freightPerQtl: 210,
+            priceSpread: Math.max(240, destMarket.modalPrice - belagaviMarket.modalPrice),
+          },
+          hubballiMarket && {
+            id: 'r2',
+            origin: hubballiMarket.name,
+            dest: destMarket.name,
+            surplus: Math.max(150, hubballiMarket.arrivals - hubballiMarket.demand),
+            targetDeficit: Math.max(150, Math.round((destMarket.demand - destMarket.arrivals) * 0.45)),
+            qty: 340,
+            freightPerQtl: 168,
+            priceSpread: Math.max(200, destMarket.modalPrice - hubballiMarket.modalPrice),
+          },
+        ].filter(Boolean)
+      : [];
+
+  const activeRoutes = baseRoutes.filter((r) => r.freightPerQtl <= freightCap).map((r) => {
     const expense = r.qty * r.freightPerQtl;
     const netGain = r.qty * (r.priceSpread - r.freightPerQtl) - r.qty * 90;
     return { ...r, expense, netGain };
@@ -22,7 +55,7 @@ export function RedistributionPlanner() {
   const totalNetGain = activeRoutes.reduce((acc, r) => acc + r.netGain, 0);
   const trucks = Math.ceil(totalVolume / 105);
 
-  const exportDispatchCsv = () => {
+  const exportDispatchCsv = async () => {
     const header = 'Origin,Destination,Available Surplus (qtl),Transfer Qty (qtl),Freight (INR/qtl),Transport Expense (INR),Net Gain (INR)\n';
     const body = activeRoutes
       .map((r) => `${r.origin},${r.dest},${r.surplus},${r.qty},${r.freightPerQtl},${r.expense},${r.netGain}`)
@@ -35,6 +68,27 @@ export function RedistributionPlanner() {
     a.click();
     URL.revokeObjectURL(url);
     setApproved(true);
+
+    setSaving(true);
+    setSaveStatus(null);
+    const res = await recordActivity({
+      type: ACTIVITY_TYPES.REPORT,
+      title: `Redistribution Report (${totalVolume} qtl • ${dateSnapshot.shortDate})`,
+      summary: `Date ${dateSnapshot.formattedDate} • Freight cap ₹${freightCap}/qtl • ${trucks} trucks • Net Arbitrage Gain +${formatINR(totalNetGain)}`,
+      cropId: dateSnapshot.crop.id,
+      cropName: dateSnapshot.crop.name,
+      marketName: destMarket?.name || 'Bengaluru (Yeshwanthpur)',
+      route: '/redistribution',
+      metrics: { date: selectedDate, totalVolume, freightCap, totalExpense, totalNetGain },
+    });
+    setSaving(false);
+    if (res.ok) {
+      setSaveStatus({ type: 'success', text: 'Redistribution report saved to your Cloud Firestore history.' });
+    } else if (res.reason === 'auth-required') {
+      setSaveStatus({ type: 'auth', text: 'CSV exported! Sign in with your email or phone number to save this report to Firestore.' });
+    } else {
+      setSaveStatus({ type: 'error', text: res.message || 'Could not save report to Firestore.' });
+    }
   };
 
   return (
@@ -49,7 +103,19 @@ export function RedistributionPlanner() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-3 bg-surface border border-outline-variant rounded px-3 py-2">
+          <label className="flex items-center gap-2 bg-surface border border-outline-variant rounded px-3 py-2 min-h-[44px]">
+            <span className="font-label text-label-md text-on-surface-variant shrink-0">Date</span>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                setSelectedDate(e.target.value);
+                setApproved(false);
+              }}
+              className="border-0 bg-transparent p-0 font-mono text-mono-md text-on-surface focus:ring-0"
+            />
+          </label>
+          <label className="flex items-center gap-3 bg-surface border border-outline-variant rounded px-3 py-2 min-h-[44px]">
             <span className="font-label text-label-md text-on-surface-variant">Freight Cap: ₹{freightCap}/qtl</span>
             <input
               type="range"
@@ -67,13 +133,26 @@ export function RedistributionPlanner() {
           <button
             type="button"
             onClick={exportDispatchCsv}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change shrink-0"
+            disabled={saving || !isOnline || !dateSnapshot.available}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded bg-primary text-on-primary hover:bg-secondary disabled:opacity-60 font-label text-label-lg transition-colors duration-state-change shrink-0"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
-            <span>{approved ? 'Plan Approved & Exported' : 'Approve Dispatch Plan'}</span>
+            <span>{saving ? 'Saving Report...' : approved ? 'Plan Approved & Saved' : 'Approve & Save Report'}</span>
           </button>
         </div>
       </section>
+
+      <SaveStatusBanner status={saveStatus} />
+
+      {!dateSnapshot.available ? (
+        <DateUnavailableCard
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          firestoreMatches={dateSnapshot.firestoreMatches}
+          title={`No corridor redistribution data available for ${dateSnapshot.formattedDate}`}
+        />
+      ) : (
+        <>
 
       {approved && (
         <div role="status" className="p-4 rounded-md bg-success-container text-on-success-container flex items-center gap-3">
@@ -205,8 +284,8 @@ export function RedistributionPlanner() {
       {/* Recommended Transfer Schedule Table */}
       <section className="flex flex-col gap-3">
         <h2 className="font-headline text-title-lg text-on-surface">Recommended Redistribution Plan</h2>
-        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto shadow-sm">
-          <table className="w-full text-left border-collapse">
+        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto scroll-touch shadow-sm">
+          <table className="w-full min-w-[660px] text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline-variant">
               <tr>
                 <th scope="col" className="px-4 py-3 text-on-surface-variant font-label text-label-md">Origin (Surplus)</th>
@@ -242,6 +321,8 @@ export function RedistributionPlanner() {
           </table>
         </div>
       </section>
+        </>
+      )}
     </AppShell>
   );
 }

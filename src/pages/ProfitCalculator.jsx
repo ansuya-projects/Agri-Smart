@@ -1,22 +1,51 @@
 import { useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { SaveStatusBanner } from '../components/SaveStatusBanner';
 import { StatusPill } from '../components/StatusPill';
+import { useApp } from '../context/AppContext';
 import { CROPS, MARKETS, formatINR } from '../data/agriData';
+import { ACTIVITY_TYPES } from '../lib/userStore';
 
 export function ProfitCalculator() {
+  const { recordActivity } = useApp();
   const [cropId, setCropId] = useState('tomato');
   const [qty, setQty] = useState(25);
   const [price, setPrice] = useState(3120);
   const [transport, setTransport] = useState(4500);
   const [loading, setLoading] = useState(875);
   const [other, setOther] = useState(500);
+  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null);
 
   const safeQty = Math.max(1, Number(qty) || 1);
+  const cropObj = CROPS.find((c) => c.id === cropId) || CROPS[0];
   const gross = Math.round(safeQty * (Number(price) || 0));
   const totalCosts = Math.round((Number(transport) || 0) + (Number(loading) || 0) + (Number(other) || 0));
   const net = gross - totalCosts;
   const perQtl = Math.round(net / safeQty);
   const marginTone = perQtl >= 2000 ? 'success' : perQtl >= 1200 ? 'warning' : 'error';
+
+  const handleSaveProfitReport = async () => {
+    setSaving(true);
+    setSaveStatus(null);
+    const res = await recordActivity({
+      type: ACTIVITY_TYPES.REPORT,
+      title: `Profit Report: ${cropObj.name} (${safeQty} qtl)`,
+      summary: `Gross ${formatINR(gross)} − Costs ${formatINR(totalCosts)} = Net ${formatINR(net)} (${formatINR(perQtl)}/qtl)`,
+      cropId: cropObj.id,
+      cropName: cropObj.name,
+      route: '/profit-calculator',
+      metrics: { qty: safeQty, price: Number(price), gross, totalCosts, net, perQtl },
+    });
+    setSaving(false);
+    if (res.ok) {
+      setSaveStatus({ type: 'success', text: 'Profit calculation report saved to your Firestore dashboard.' });
+    } else if (res.reason === 'auth-required') {
+      setSaveStatus({ type: 'auth', text: 'Sign in with your email or phone number to save profit reports.' });
+    } else {
+      setSaveStatus({ type: 'error', text: res.message || 'Could not save report to Firestore.' });
+    }
+  };
 
   const onSelectCrop = (nextCropId) => {
     setCropId(nextCropId);
@@ -35,12 +64,25 @@ export function ProfitCalculator() {
 
   return (
     <AppShell>
-      <section className="flex flex-col gap-1">
-        <h1 className="font-headline text-headline-lg text-on-surface">Farmer Profit Calculator</h1>
-        <p className="font-body text-body-md text-on-surface-variant">
-          Enter your crop quantity, expected selling price, and transport expenses to calculate net take-home profit.
-        </p>
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-headline text-headline-lg text-on-surface">Farmer Profit Calculator</h1>
+          <p className="font-body text-body-md text-on-surface-variant">
+            Enter your crop quantity, expected selling price, and transport expenses to calculate net take-home profit.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleSaveProfitReport}
+          disabled={saving}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-secondary disabled:opacity-60 font-label text-label-md transition-colors duration-state-change shrink-0"
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">bookmark_add</span>
+          <span>{saving ? 'Saving...' : 'Save Profit Report'}</span>
+        </button>
       </section>
+
+      <SaveStatusBanner status={saveStatus} />
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Inputs Card */}

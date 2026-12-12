@@ -1,18 +1,19 @@
 import { Link } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
+import { DateUnavailableCard } from '../components/DateUnavailableCard';
 import { StatusPill } from '../components/StatusPill';
 import { useApp } from '../context/AppContext';
-import { CROPS, MARKETS } from '../data/agriData';
+import { CROPS } from '../data/agriData';
 
 export function SupplyDemandAnalysis() {
-  const { selectedCrop, setSelectedCrop } = useApp();
-  const markets = MARKETS[selectedCrop] || MARKETS.tomato;
-  const maxVal = Math.max(...markets.flatMap((m) => [m.arrivals, m.demand]), 3500);
+  const { selectedCrop, setSelectedCrop, selectedDate, setSelectedDate, dateSnapshot } = useApp();
+  const markets = dateSnapshot.markets;
+  const maxVal = markets.length ? Math.max(...markets.flatMap((m) => [m.arrivals, m.demand]), 3500) : 3500;
   const topScale = Math.ceil(maxVal / 500) * 500;
 
   const sortedByImbalance = [...markets].sort((a, b) => (b.arrivals - b.demand) - (a.arrivals - a.demand));
-  const topSurplus = sortedByImbalance[0];
-  const topDeficit = sortedByImbalance[sortedByImbalance.length - 1];
+  const topSurplus = sortedByImbalance[0] || null;
+  const topDeficit = sortedByImbalance[sortedByImbalance.length - 1] || null;
 
   return (
     <AppShell>
@@ -21,26 +22,35 @@ export function SupplyDemandAnalysis() {
         <div className="flex flex-col gap-1">
           <h1 className="font-headline text-headline-lg text-on-surface">Supply &amp; Demand Analysis</h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Monitor APMC arrival surges, cold-storage pressure, and price-crash or shortage risks across Karnataka.
+            Monitor APMC arrival surges, cold-storage pressure, and price-crash or shortage risks across Karnataka ({dateSnapshot.formattedDate}).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 bg-surface border border-outline-variant rounded px-3 py-2">
-            <span className="font-label text-label-md text-on-surface-variant">Crop</span>
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full xl:w-auto">
+          <label className="flex items-center gap-2 bg-surface border border-outline-variant rounded px-3 py-2 min-h-[44px] w-full sm:w-auto min-w-0">
+            <span className="font-label text-label-md text-on-surface-variant shrink-0">Crop</span>
             <select
               value={selectedCrop}
               onChange={(e) => setSelectedCrop(e.target.value)}
-              className="border-0 bg-transparent p-0 pr-6 font-label text-label-lg text-on-surface focus:ring-0"
+              className="border-0 bg-transparent p-0 pr-6 font-label text-label-lg text-on-surface focus:ring-0 w-full sm:w-auto min-w-0"
             >
               {CROPS.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
           </label>
+          <label className="flex items-center gap-2 bg-surface border border-outline-variant rounded px-3 py-2 min-h-[44px] w-full sm:w-auto min-w-0">
+            <span className="font-label text-label-md text-on-surface-variant shrink-0">Date</span>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="border-0 bg-transparent p-0 font-mono text-mono-md text-on-surface focus:ring-0 w-full sm:w-auto min-w-0"
+            />
+          </label>
           <Link
             to="/redistribution"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] w-full sm:w-auto rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">local_shipping</span>
             <span>Plan Redistribution</span>
@@ -48,7 +58,16 @@ export function SupplyDemandAnalysis() {
         </div>
       </section>
 
-      {/* Price-Crash Risk & Deficit Alerts */}
+      {!dateSnapshot.available || !topSurplus || !topDeficit ? (
+        <DateUnavailableCard
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          firestoreMatches={dateSnapshot.firestoreMatches}
+          title={`No supply & demand records found for ${dateSnapshot.formattedDate}`}
+        />
+      ) : (
+        <>
+          {/* Price-Crash Risk & Deficit Alerts */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div role="alert" className="p-4 rounded-md bg-error-container text-on-error-container flex items-start gap-3">
           <span className="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">report</span>
@@ -91,8 +110,8 @@ export function SupplyDemandAnalysis() {
             </div>
           </header>
 
-          <div className="w-full overflow-x-auto">
-            <svg viewBox="0 0 640 230" className="w-full h-56 min-w-[440px]" role="img" aria-label="Grouped bar chart comparing arrivals and estimated demand">
+          <div className="w-full">
+            <svg viewBox="0 0 640 230" className="w-full h-auto min-h-[190px] sm:min-h-[224px]" role="img" aria-label="Grouped bar chart comparing arrivals and estimated demand">
               {[0, 1, 2, 3].map((idx) => {
                 const y = 30 + idx * 50;
                 const val = Math.round(topScale * (1 - idx / 3));
@@ -155,8 +174,8 @@ export function SupplyDemandAnalysis() {
       {/* Detailed Supply-Demand Table */}
       <section className="flex flex-col gap-3">
         <h2 className="font-headline text-title-lg text-on-surface">Market-Wise Arrivals, Storage &amp; Supply-Demand Ratio</h2>
-        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto shadow-sm">
-          <table className="w-full text-left border-collapse">
+        <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto scroll-touch shadow-sm">
+          <table className="w-full min-w-[640px] text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline-variant">
               <tr>
                 <th scope="col" className="px-4 py-3 text-on-surface-variant font-label text-label-md">Market</th>
@@ -175,7 +194,17 @@ export function SupplyDemandAnalysis() {
                   <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">{m.arrivals.toLocaleString('en-IN')}</td>
                   <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">{m.demand.toLocaleString('en-IN')}</td>
                   <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">{m.storagePct}% ({m.storageCap.toLocaleString('en-IN')} qtl)</td>
-                  <td className={`px-4 py-3 text-right tabular-nums font-mono text-mono-md font-semibold text-${m.statusTone}`}>{m.sdRatio.toFixed(2)}</td>
+                  <td
+                    className={`px-4 py-3 text-right tabular-nums font-mono text-mono-md font-semibold ${
+                      m.statusTone === 'error'
+                        ? 'text-error'
+                        : m.statusTone === 'warning'
+                        ? 'text-warning'
+                        : 'text-success'
+                    }`}
+                  >
+                    {m.sdRatio.toFixed(2)}
+                  </td>
                   <td className={`px-4 py-3 text-right tabular-nums font-mono text-mono-md ${m.wastageRisk > 200 ? 'text-error' : m.wastageRisk > 0 ? 'text-warning' : 'text-on-surface-variant'}`}>
                     {m.wastageRisk} qtl
                   </td>
@@ -186,6 +215,8 @@ export function SupplyDemandAnalysis() {
           </table>
         </div>
       </section>
+        </>
+      )}
     </AppShell>
   );
 }

@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent mobile browsers from zooming on input focus while preserving desktop sizing */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
 .material-symbols-outlined {
   display: inline-block;
   width: 1em;
@@ -12,6 +29,10 @@
   white-space: nowrap;
   direction: ltr;
   vertical-align: middle;
+}
+
+.scroll-touch {
+  -webkit-overflow-scrolling: touch;
 }
 
 [hidden] {

@@ -142,7 +142,7 @@ export function AIFarmerAssistant() {
           </div>
 
           <form
-            className="p-4 border-t border-outline-variant flex items-center gap-3"
+            className="p-3 sm:p-4 border-t border-outline-variant flex items-center gap-2 sm:gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               handleSend();
@@ -158,11 +158,11 @@ export function AIFarmerAssistant() {
                   : 'Ask about tomato prices, best market, or profit...'
               }
               aria-label="Ask AgriSmart AI Assistant"
-              className="flex-1 rounded border border-outline-variant bg-background px-4 py-2.5 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary"
+              className="flex-1 min-w-0 min-h-[44px] rounded border border-outline-variant bg-background px-3.5 sm:px-4 py-2.5 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded bg-primary text-on-primary hover:bg-secondary font-label text-label-lg transition-colors duration-state-change shrink-0"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">send</span>
               <span>Ask</span>
