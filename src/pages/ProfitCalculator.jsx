@@ -1,0 +1,179 @@
+import { useState } from 'react';
+import { AppShell } from '../components/AppShell';
+import { StatusPill } from '../components/StatusPill';
+import { CROPS, MARKETS, formatINR } from '../data/agriData';
+
+export function ProfitCalculator() {
+  const [cropId, setCropId] = useState('tomato');
+  const [qty, setQty] = useState(25);
+  const [price, setPrice] = useState(3120);
+  const [transport, setTransport] = useState(4500);
+  const [loading, setLoading] = useState(875);
+  const [other, setOther] = useState(500);
+
+  const safeQty = Math.max(1, Number(qty) || 1);
+  const gross = Math.round(safeQty * (Number(price) || 0));
+  const totalCosts = Math.round((Number(transport) || 0) + (Number(loading) || 0) + (Number(other) || 0));
+  const net = gross - totalCosts;
+  const perQtl = Math.round(net / safeQty);
+  const marginTone = perQtl >= 2000 ? 'success' : perQtl >= 1200 ? 'warning' : 'error';
+
+  const onSelectCrop = (nextCropId) => {
+    setCropId(nextCropId);
+    const topMarket = (MARKETS[nextCropId] || MARKETS.tomato)[0];
+    setPrice(topMarket.modalPrice);
+    setTransport(safeQty * topMarket.transportByOrigin.hubballi);
+    setLoading(safeQty * topMarket.loadingPerQtl);
+    setOther(safeQty * topMarket.cessPerQtl);
+  };
+
+  const quickComparisons = (MARKETS[cropId] || MARKETS.tomato).slice(0, 3).map((m) => {
+    const tr = m.transportByOrigin.hubballi;
+    const estNet = safeQty * (m.modalPrice - tr - m.loadingPerQtl - m.cessPerQtl);
+    return { ...m, tr, estNet };
+  });
+
+  return (
+    <AppShell>
+      <section className="flex flex-col gap-1">
+        <h1 className="font-headline text-headline-lg text-on-surface">Farmer Profit Calculator</h1>
+        <p className="font-body text-body-md text-on-surface-variant">
+          Enter your crop quantity, expected selling price, and transport expenses to calculate net take-home profit.
+        </p>
+      </section>
+
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Inputs Card */}
+        <article className="lg:col-span-5 bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-5">
+          <h2 className="font-headline text-title-lg text-on-surface">Enter Crop &amp; Expense Details</h2>
+
+          <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-md text-on-surface-variant">Crop</span>
+              <select
+                value={cropId}
+                onChange={(e) => onSelectCrop(e.target.value)}
+                className="rounded border border-outline-variant bg-background px-3 py-2.5 text-body-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
+              >
+                {CROPS.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface-variant">Quantity (quintals)</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  className="rounded border border-outline-variant bg-background px-3 py-2.5 font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface-variant">Selling Price (₹/qtl)</span>
+                <input
+                  type="number"
+                  min="100"
+                  max="30000"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className="rounded border border-outline-variant bg-background px-3 py-2.5 font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-md text-on-surface-variant">Transport Cost (Total ₹)</span>
+              <input
+                type="number"
+                min="0"
+                value={transport}
+                onChange={(e) => setTransport(e.target.value)}
+                className="rounded border border-outline-variant bg-background px-3 py-2.5 font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+              />
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface-variant">Loading Charges (Total ₹)</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={loading}
+                  onChange={(e) => setLoading(e.target.value)}
+                  className="rounded border border-outline-variant bg-background px-3 py-2.5 font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface-variant">Other Expenses (Total ₹)</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={other}
+                  onChange={(e) => setOther(e.target.value)}
+                  className="rounded border border-outline-variant bg-background px-3 py-2.5 font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </label>
+            </div>
+          </form>
+        </article>
+
+        {/* Large Readable Result Cards */}
+        <div className="lg:col-span-7 flex flex-col gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+            <article className="bg-primary text-on-primary rounded-md p-6 shadow-sm flex flex-col justify-between gap-2 sm:col-span-2">
+              <span className="font-label text-label-md text-primary-container">Estimated Net Revenue (Take-Home)</span>
+              <p className="font-headline text-display-lg-mobile lg:text-display-lg text-on-primary tabular-nums">{formatINR(net)}</p>
+              <span className="font-body text-body-sm text-primary-container">After deducting transport, loading, and mandi expenses</span>
+            </article>
+
+            <article className="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col justify-between gap-2">
+              <span className="font-label text-label-md text-on-surface-variant">Gross Revenue</span>
+              <p className="font-headline text-headline-lg text-on-surface tabular-nums">{formatINR(gross)}</p>
+              <span className="font-body text-body-sm text-on-surface-variant">Quantity × Selling Price</span>
+            </article>
+
+            <article className="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col justify-between gap-2">
+              <span className="font-label text-label-md text-on-surface-variant">Total Costs</span>
+              <p className="font-headline text-headline-lg text-error tabular-nums">{formatINR(totalCosts)}</p>
+              <span className="font-body text-body-sm text-on-surface-variant">Transport + Loading + Other</span>
+            </article>
+
+            <article className="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col justify-between gap-2 sm:col-span-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label text-label-md text-on-surface-variant">Net Profit Per Quintal</span>
+                <StatusPill tone={marginTone}>{perQtl >= 2000 ? 'Healthy Margin' : 'Tight Margin'}</StatusPill>
+              </div>
+              <p className="font-headline text-headline-lg text-success tabular-nums">{formatINR(perQtl)} / qtl</p>
+            </article>
+          </div>
+
+          <article className="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+            <h2 className="font-headline text-title-lg text-on-surface">Quick Market Comparison ({safeQty} qtl)</h2>
+            <div className="divide-y divide-outline-variant">
+              {quickComparisons.map((m, idx) => (
+                <div key={m.id} className="py-3 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-label text-label-lg text-on-surface">{m.name}</p>
+                    <p className="font-body text-body-sm text-on-surface-variant">
+                      {formatINR(m.modalPrice)}/qtl • Transport {formatINR(m.tr)}/qtl
+                    </p>
+                  </div>
+                  <span className={`font-headline text-title-md tabular-nums ${idx === 0 ? 'text-primary' : 'text-on-surface'}`}>
+                    {formatINR(m.estNet)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </article>
+        </div>
+      </section>
+    </AppShell>
+  );
+}
