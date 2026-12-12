@@ -1,0 +1,117 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: contactRequests
+    // Document ID: {requestId} (auto-generated or client-supplied ID)
+    // Access Pattern: Write-once (create-only) public contact/inquiry submission
+    //                 from the unauthenticated web app. All reads, updates, and
+    //                 deletes are strictly denied to prevent PII exposure or tampering.
+    // Fields:
+    //   - fullName: string (required, length 2..120) - Sender's full name (PII)
+    //   - email: string (required, length 5..160, valid email format) - Sender's email (PII)
+    //   - phone: string (required, length 7..20, chars [0-9+()\s-]) - Sender's phone (PII)
+    //   - crop: string (required, length 1..150) - Crop name for the inquiry
+    //   - buyerName: string (required, length 1..120) - Target buyer name
+    //   - message: string (required, length 0..1000) - Inquiry message body
+    //   - createdAt: timestamp (required, must equal request.time) - Server timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated (reserved for future authenticated paths)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the resource by path userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID field on create matches authenticated user (when present)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure UID field is not modified on update (when present)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist on the incoming document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the incoming document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string type and inclusive min/max character length
+    function validStringLength(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidContactRequest(data) {
+      let allowedFields = [
+        'fullName',
+        'email',
+        'phone',
+        'crop',
+        'buyerName',
+        'message',
+        'createdAt'
+      ];
+      return hasRequiredFields(allowedFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        validStringLength(data.fullName, 2, 120) &&
+        validStringLength(data.email, 5, 160) &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        validStringLength(data.phone, 7, 20) &&
+        data.phone.matches('^[0-9+()\\s-]{7,20}$') &&
+        validStringLength(data.crop, 1, 150) &&
+        validStringLength(data.buyerName, 1, 120) &&
+        validStringLength(data.message, 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public contact/inquiry submission drop-box:
+    // - Anyone can submit a strictly validated contact request.
+    // - No client can read (get/list), update, or delete any submission
+    //   to protect submitter PII (fullName, email, phone).
+    match /contactRequests/{requestId} {
+      allow create: if isValidContactRequest(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
+    // Default deny for all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
