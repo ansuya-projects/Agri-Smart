@@ -40,9 +40,9 @@ export function WeatherIntelligence() {
             onChange={(e) => setBeltId(e.target.value)}
             className="border-0 bg-transparent p-0 pr-6 font-label text-label-lg text-on-surface focus:ring-0"
           >
-            <option value="dharwad">Dharwad – Hubballi Belt</option>
-            <option value="belagavi">Belagavi – Krishna Belt</option>
-            <option value="kolar">Kolar – Bengaluru Belt</option>
+            {Object.entries(WEATHER_BELTS).map(([id, b]) => (
+              <option key={id} value={id}>{b.name}</option>
+            ))}
           </select>
         </label>
       </section>
@@ -173,30 +173,16 @@ export function WeatherIntelligence() {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant">
-              <tr className="hover:bg-surface-container-low">
-                <td className="px-4 py-3 text-on-surface font-body text-body-md font-semibold">Dharwad – Hubballi</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">27.4°C</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">14.2 mm</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">+11.4%</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">-14% arrivals</td>
-                <td className="px-4 py-3"><StatusPill tone="warning">Moderate</StatusPill></td>
-              </tr>
-              <tr className="hover:bg-surface-container-low">
-                <td className="px-4 py-3 text-on-surface font-body text-body-md font-semibold">Kolar – Bengaluru</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">25.8°C</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">22.6 mm</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">+16.8%</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">-22% arrivals</td>
-                <td className="px-4 py-3"><StatusPill tone="error">High Volatility</StatusPill></td>
-              </tr>
-              <tr className="hover:bg-surface-container-low">
-                <td className="px-4 py-3 text-on-surface font-body text-body-md font-semibold">Belagavi</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">28.9°C</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">4.1 mm</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md text-on-surface-variant">+2.1%</td>
-                <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">+4% arrivals</td>
-                <td className="px-4 py-3"><StatusPill tone="success">Low / Stable</StatusPill></td>
-              </tr>
+              {Object.entries(WEATHER_BELTS).map(([id, b]) => (
+                <tr key={id} className="hover:bg-surface-container-low">
+                  <td className="px-4 py-3 text-on-surface font-body text-body-md font-semibold">{b.name}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">{b.temp}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">{b.rain}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">{b.seasonal}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-mono text-mono-md">{b.expSupplyShift}</td>
+                  <td className="px-4 py-3"><StatusPill tone={b.stressTone}>{b.stressLabel}</StatusPill></td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

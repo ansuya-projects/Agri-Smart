@@ -216,7 +216,9 @@ export function SettingsPage() {
               >
                 <option>Karnataka North &amp; Central (Hubballi, Dharwad, Belagavi)</option>
                 <option>South Karnataka (Bengaluru, Kolar, Mysuru)</option>
-                <option>All Karnataka</option>
+                <option>Kalyana Karnataka (Kalaburagi, Bidar, Raichur)</option>
+                <option>Coastal &amp; Malnad (Mangaluru, Shivamogga, Udupi)</option>
+                <option>All Karnataka (8 APMC Cities)</option>
               </select>
             </label>
           </div>

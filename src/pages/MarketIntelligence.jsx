@@ -5,17 +5,23 @@ import { DateUnavailableCard } from '../components/DateUnavailableCard';
 import { SaveStatusBanner } from '../components/SaveStatusBanner';
 import { StatusPill } from '../components/StatusPill';
 import { useApp } from '../context/AppContext';
-import { CROPS, CROP_CATEGORIES, formatINR } from '../data/agriData';
+import { CROPS, CROP_CATEGORIES, ORIGINS, formatINR } from '../data/agriData';
 import { ACTIVITY_TYPES } from '../lib/userStore';
 
 export function MarketIntelligence() {
   const { selectedCrop, setSelectedCrop, selectedDate, setSelectedDate, dateSnapshot, recordActivity, isOnline } = useApp();
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [regionFilter, setRegionFilter] = useState('all');
+  const [originId, setOriginId] = useState('hubballi');
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
 
   const crop = dateSnapshot.crop;
-  const markets = dateSnapshot.markets;
+  const markets =
+    regionFilter === 'all'
+      ? dateSnapshot.markets
+      : dateSnapshot.markets.filter((m) => m.region === regionFilter);
+  const originObj = ORIGINS.find((o) => o.id === originId) || ORIGINS[0];
 
   const visibleCategories =
     categoryFilter === 'All' ? CROP_CATEGORIES : CROP_CATEGORIES.filter((cat) => cat === categoryFilter);
@@ -31,7 +37,7 @@ export function MarketIntelligence() {
   };
 
   const cards = markets.map((m) => {
-    const transport = m.transportByOrigin.hubballi;
+    const transport = m.transportByOrigin?.[originId] ?? m.transportByOrigin?.hubballi ?? 100;
     const net40 = 40 * (m.modalPrice - transport - m.loadingPerQtl - m.cessPerQtl);
     return { ...m, transport, net40 };
   });
@@ -76,11 +82,38 @@ export function MarketIntelligence() {
             <StatusPill tone={dateSnapshot.available ? 'accent' : 'warning'}>{dateSnapshot.formattedDate}</StatusPill>
           </div>
           <p className="font-body text-body-md text-on-surface-variant">
-            Side-by-side comparison of Hubballi, Bengaluru, Belagavi, and Dharwad for a 40 qtl {crop.name} load ({dateSnapshot.available ? dateSnapshot.sourceLabel : `No records for ${dateSnapshot.formattedDate}`}).
+            Side-by-side comparison of {cards.length} regional APMC cities from {originObj.name} for a 40 qtl {crop.name} load ({dateSnapshot.available ? dateSnapshot.sourceLabel : `No records for ${dateSnapshot.formattedDate}`}).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full xl:w-auto">
+          <label className="flex items-center gap-2 bg-surface border border-outline-variant rounded px-3 py-2 min-h-[44px] w-full sm:w-auto min-w-0">
+            <span className="font-label text-label-md text-on-surface-variant shrink-0">Region</span>
+            <select
+              value={regionFilter}
+              onChange={(e) => setRegionFilter(e.target.value)}
+              className="border-0 bg-transparent p-0 pr-6 font-label text-label-lg text-on-surface focus:ring-0 w-full sm:w-auto min-w-0"
+            >
+              <option value="all">All Cities ({dateSnapshot.markets.length})</option>
+              <option value="north">North Karnataka</option>
+              <option value="central">Central Karnataka</option>
+              <option value="south">South Karnataka</option>
+              <option value="coastal">Coastal Karnataka</option>
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 bg-surface border border-outline-variant rounded px-3 py-2 min-h-[44px] w-full sm:w-auto min-w-0">
+            <span className="font-label text-label-md text-on-surface-variant shrink-0">Origin</span>
+            <select
+              value={originId}
+              onChange={(e) => setOriginId(e.target.value)}
+              className="border-0 bg-transparent p-0 pr-6 font-label text-label-lg text-on-surface focus:ring-0 w-full sm:w-auto min-w-0"
+            >
+              {ORIGINS.map((o) => (
+                <option key={o.id} value={o.id}>{o.name}</option>
+              ))}
+            </select>
+          </label>
           <label className="flex items-center gap-2 bg-surface border border-outline-variant rounded px-3 py-2 min-h-[44px] w-full sm:w-auto min-w-0">
             <span className="font-label text-label-md text-on-surface-variant shrink-0">Category</span>
             <select

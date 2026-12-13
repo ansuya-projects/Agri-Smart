@@ -15,8 +15,10 @@ export function RedistributionPlanner() {
 
   const markets = dateSnapshot.markets;
   const destMarket = markets.find((m) => m.id === 'bengaluru') || markets[0] || null;
+  const mangaluruMarket = markets.find((m) => m.id === 'mangaluru') || null;
   const belagaviMarket = markets.find((m) => m.id === 'belagavi') || null;
   const hubballiMarket = markets.find((m) => m.id === 'hubballi') || null;
+  const kalaburagiMarket = markets.find((m) => m.id === 'kalaburagi') || null;
 
   const baseRoutes =
     dateSnapshot.available && destMarket
@@ -28,7 +30,7 @@ export function RedistributionPlanner() {
             surplus: Math.max(200, belagaviMarket.arrivals - belagaviMarket.demand),
             targetDeficit: Math.max(200, destMarket.demand - destMarket.arrivals),
             qty: 500,
-            freightPerQtl: 210,
+            freightPerQtl: belagaviMarket.transportByOrigin?.belagavi ? (destMarket.transportByOrigin?.belagavi ?? 210) : 210,
             priceSpread: Math.max(240, destMarket.modalPrice - belagaviMarket.modalPrice),
           },
           hubballiMarket && {
@@ -38,8 +40,18 @@ export function RedistributionPlanner() {
             surplus: Math.max(150, hubballiMarket.arrivals - hubballiMarket.demand),
             targetDeficit: Math.max(150, Math.round((destMarket.demand - destMarket.arrivals) * 0.45)),
             qty: 340,
-            freightPerQtl: 168,
+            freightPerQtl: destMarket.transportByOrigin?.hubballi ?? 180,
             priceSpread: Math.max(200, destMarket.modalPrice - hubballiMarket.modalPrice),
+          },
+          kalaburagiMarket && mangaluruMarket && {
+            id: 'r3',
+            origin: kalaburagiMarket.name,
+            dest: mangaluruMarket.name,
+            surplus: Math.max(180, kalaburagiMarket.arrivals - kalaburagiMarket.demand),
+            targetDeficit: Math.max(180, mangaluruMarket.demand - mangaluruMarket.arrivals),
+            qty: 280,
+            freightPerQtl: mangaluruMarket.transportByOrigin?.kalaburagi ?? 265,
+            priceSpread: Math.max(220, mangaluruMarket.modalPrice - kalaburagiMarket.modalPrice),
           },
         ].filter(Boolean)
       : [];

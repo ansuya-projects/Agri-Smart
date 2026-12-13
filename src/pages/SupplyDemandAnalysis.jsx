@@ -110,14 +110,14 @@ export function SupplyDemandAnalysis() {
             </div>
           </header>
 
-          <div className="w-full">
-            <svg viewBox="0 0 640 230" className="w-full h-auto min-h-[190px] sm:min-h-[224px]" role="img" aria-label="Grouped bar chart comparing arrivals and estimated demand">
+          <div className="w-full overflow-x-auto scroll-touch">
+            <svg viewBox="0 0 760 240" className="w-full min-w-[540px] h-auto min-h-[190px] sm:min-h-[224px]" role="img" aria-label="Grouped bar chart comparing arrivals and estimated demand">
               {[0, 1, 2, 3].map((idx) => {
                 const y = 30 + idx * 50;
                 const val = Math.round(topScale * (1 - idx / 3));
                 return (
                   <g key={idx}>
-                    <line x1="56" y1={y} x2="620" y2={y} stroke={idx === 3 ? '#CBD5E1' : '#E2E8F0'} strokeWidth="1" />
+                    <line x1="56" y1={y} x2="740" y2={y} stroke={idx === 3 ? '#CBD5E1' : '#E2E8F0'} strokeWidth="1" />
                     <text x="48" y={y + 4} textAnchor="end" fill="#64748B" fontSize="11" fontFamily="Source Code Pro, monospace">
                       {val.toLocaleString('en-IN')}
                     </text>
@@ -126,14 +126,16 @@ export function SupplyDemandAnalysis() {
               })}
 
               {markets.map((m, idx) => {
-                const center = 130 + idx * 140;
+                const slotW = 680 / Math.max(1, markets.length);
+                const center = 60 + slotW * (idx + 0.5);
+                const barW = Math.min(28, Math.max(12, Math.floor(slotW * 0.28)));
                 const hArr = Math.round((m.arrivals / topScale) * 150);
                 const hDem = Math.round((m.demand / topScale) * 150);
                 return (
                   <g key={m.id}>
-                    <rect x={center - 35} y={180 - hArr} width="32" height={hArr} rx="4" fill="#14532D" />
-                    <rect x={center + 3} y={180 - hDem} width="32" height={hDem} rx="4" fill="#0D9488" />
-                    <text x={center} y="204" textAnchor="middle" fill="#172033" fontWeight="600" fontSize="12" fontFamily="Instrument Sans, sans-serif">
+                    <rect x={center - barW - 2} y={180 - hArr} width={barW} height={hArr} rx="3" fill="#14532D" />
+                    <rect x={center + 2} y={180 - hDem} width={barW} height={hDem} rx="3" fill="#0D9488" />
+                    <text x={center} y="204" textAnchor="middle" fill="#172033" fontWeight="600" fontSize="11" fontFamily="Instrument Sans, sans-serif">
                       {m.shortName}
                     </text>
                   </g>

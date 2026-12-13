@@ -3,12 +3,13 @@ import { AppShell } from '../components/AppShell';
 import { SaveStatusBanner } from '../components/SaveStatusBanner';
 import { StatusPill } from '../components/StatusPill';
 import { useApp } from '../context/AppContext';
-import { CROPS, MARKETS, formatINR } from '../data/agriData';
+import { CROPS, MARKETS, ORIGINS, formatINR, rankMarketsForLoad } from '../data/agriData';
 import { ACTIVITY_TYPES } from '../lib/userStore';
 
 export function ProfitCalculator() {
   const { recordActivity } = useApp();
   const [cropId, setCropId] = useState('tomato');
+  const [originId, setOriginId] = useState('hubballi');
   const [qty, setQty] = useState(25);
   const [price, setPrice] = useState(3120);
   const [transport, setTransport] = useState(4500);
@@ -47,20 +48,20 @@ export function ProfitCalculator() {
     }
   };
 
-  const onSelectCrop = (nextCropId) => {
+  const onSelectCrop = (nextCropId, nextOriginId = originId) => {
     setCropId(nextCropId);
-    const topMarket = (MARKETS[nextCropId] || MARKETS.tomato)[0];
+    const topMarket = rankMarketsForLoad(nextCropId, nextOriginId, safeQty)[0] || (MARKETS[nextCropId] || MARKETS.tomato)[0];
     setPrice(topMarket.modalPrice);
-    setTransport(safeQty * topMarket.transportByOrigin.hubballi);
+    setTransport(safeQty * (topMarket.transportPerQtl ?? topMarket.transportByOrigin?.[nextOriginId] ?? 100));
     setLoading(safeQty * topMarket.loadingPerQtl);
     setOther(safeQty * topMarket.cessPerQtl);
   };
 
-  const quickComparisons = (MARKETS[cropId] || MARKETS.tomato).slice(0, 3).map((m) => {
-    const tr = m.transportByOrigin.hubballi;
-    const estNet = safeQty * (m.modalPrice - tr - m.loadingPerQtl - m.cessPerQtl);
-    return { ...m, tr, estNet };
-  });
+  const quickComparisons = rankMarketsForLoad(cropId, originId, safeQty).map((m) => ({
+    ...m,
+    tr: m.transportPerQtl,
+    estNet: m.net,
+  }));
 
   return (
     <AppShell>
@@ -90,18 +91,36 @@ export function ProfitCalculator() {
           <h2 className="font-headline text-title-lg text-on-surface">Enter Crop &amp; Expense Details</h2>
 
           <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-on-surface-variant">Crop</span>
-              <select
-                value={cropId}
-                onChange={(e) => onSelectCrop(e.target.value)}
-                className="rounded border border-outline-variant bg-background px-3 py-2.5 text-body-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
-              >
-                {CROPS.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface-variant">Crop</span>
+                <select
+                  value={cropId}
+                  onChange={(e) => onSelectCrop(e.target.value, originId)}
+                  className="rounded border border-outline-variant bg-background px-3 py-2.5 text-body-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
+                >
+                  {CROPS.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-on-surface-variant">Origin City</span>
+                <select
+                  value={originId}
+                  onChange={(e) => {
+                    setOriginId(e.target.value);
+                    onSelectCrop(cropId, e.target.value);
+                  }}
+                  className="rounded border border-outline-variant bg-background px-3 py-2.5 text-body-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"
+                >
+                  {ORIGINS.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="flex flex-col gap-1.5">

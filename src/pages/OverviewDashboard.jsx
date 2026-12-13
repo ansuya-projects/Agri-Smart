@@ -74,7 +74,7 @@ export function OverviewDashboard() {
   const topShortageMarket = sortedBySd[0] || null;
   const topSurplusMarket = sortedBySd[sortedBySd.length - 1] || null;
 
-  const barColors = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-warning'];
+  const barColors = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-warning', 'bg-emerald-brand', 'bg-primary', 'bg-accent', 'bg-outline'];
 
   const filteredActivities =
     activityFilter === 'all' ? userActivities : userActivities.filter((a) => a.type === activityFilter);
@@ -147,9 +147,11 @@ export function OverviewDashboard() {
               onChange={(e) => setSelectedRegion(e.target.value)}
               className="border-0 bg-transparent p-0 pr-6 font-label text-label-lg text-on-surface focus:ring-0 w-full sm:w-auto min-w-0"
             >
-              <option value="all">All Karnataka</option>
-              <option value="north">North Karnataka</option>
-              <option value="central">Central &amp; South</option>
+              <option value="all">All Karnataka (8 Cities)</option>
+              <option value="north">North Karnataka (Hubballi, Dharwad, Belagavi, Kalaburagi)</option>
+              <option value="central">Central (Bengaluru, Shivamogga)</option>
+              <option value="south">South Karnataka (Mysuru)</option>
+              <option value="coastal">Coastal Karnataka (Mangaluru)</option>
             </select>
           </label>
 

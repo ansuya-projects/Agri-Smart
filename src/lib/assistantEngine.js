@@ -284,6 +284,9 @@ const ORIGIN_SYNONYMS = [
   { id: 'dharwad', terms: ['dharwad', 'ಧಾರವಾಡ', 'धारवाड़', 'धारवाड', 'ధార్వాడ్', 'தார்வாட்'] },
   { id: 'belagavi', terms: ['belagavi', 'belgaum', 'ಬೆಳಗಾವಿ', 'बेलगावी', 'बेळगाव', 'బెలగావి', 'பெலகாவி'] },
   { id: 'hubballi', terms: ['hubballi', 'hubli', 'ಹುಬ್ಬಳ್ಳಿ', 'हुब्बल्ली', 'हुबळी', 'హుబ్బళ్లి', 'ஹுப்பள்ளி'] },
+  { id: 'mysuru', terms: ['mysuru', 'mysore', 'ಮೈಸೂರು', 'मैसूर', 'म्हैसूर', 'మైసూర్', 'மைசூர்'] },
+  { id: 'kalaburagi', terms: ['kalaburagi', 'gulbarga', 'ಕಲಬುರಗಿ', 'कलबुर्गी', 'కలబురగి', 'கலபுர்கி'] },
+  { id: 'shivamogga', terms: ['shivamogga', 'shimoga', 'ಶಿವಮೊಗ್ಗ', 'शिवमोग्गा', 'శివమొగ్గ', 'சிவமொக்கா'] },
 ];
 
 export function detectLanguageFromText(text, fallbackLang = 'en') {
@@ -381,7 +384,14 @@ export function buildAssistantReply({
 
   const top = ranked[0];
   const second = ranked[1] || ranked[0];
-  const weatherKey = resolvedOriginId === 'belagavi' ? 'belagavi' : 'dharwad';
+  const weatherKey =
+    resolvedOriginId === 'belagavi'
+      ? 'belagavi'
+      : resolvedOriginId === 'mysuru'
+      ? 'mysuru'
+      : resolvedOriginId === 'kalaburagi'
+      ? 'kalaburagi'
+      : 'dharwad';
   const weather = WEATHER_BELTS[weatherKey];
 
   const modal = formatINR(top.modalPrice);
