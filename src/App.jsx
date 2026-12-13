@@ -17,6 +17,7 @@ import { HistoricalAnalytics } from './pages/HistoricalAnalytics';
 import { DataManagement } from './pages/DataManagement';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignInPage } from './pages/SignInPage';
+import { SmartGuideAssistant } from './components/SmartGuideAssistant';
 
 export default function App() {
   return (
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/login" element={<Navigate to="/signin" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <SmartGuideAssistant />
       </BrowserRouter>
     </AppProvider>
   );
